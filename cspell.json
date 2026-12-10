@@ -1,0 +1,20 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "ignorePaths": ["Leaneo Connect - Printer and devices.md", "**/*_bindings_generated.dart", "windows/**", "pubspec.lock"],
+  "words": [
+    "leaneo",
+    "mercure",
+    "symfony",
+    "msix",
+    "ffigen",
+    "dpapi",
+    "pkce",
+    "crockford",
+    "spooler",
+    "equatable",
+    "unpair",
+    "unpaired",
+    "lw"
+  ]
+}
