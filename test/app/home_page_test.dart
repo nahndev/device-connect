@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:leaneo_connect/app/app.dart';
+import 'package:leaneo_connect/app/home_page.dart';
+import 'package:leaneo_connect/features/connection/presentation/bloc/connection_bloc.dart';
+import 'package:leaneo_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
+import 'package:leaneo_connect/features/printers/domain/printer.dart';
+import 'package:leaneo_connect/features/printers/domain/printer_status.dart';
+
+import '../fakes.dart';
+import '../helpers.dart';
+
+const _printer = Printer(id: 'usb-1', windowsName: 'HP LaserJet', displayName: 'Accueil', status: PrinterStatus.ready);
+
+Future<void> _pumpPaired(WidgetTester tester, {FakeDiagnosticsRepository? diagnostics}) async {
+  tester.view.physicalSize = const Size(1200, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    App(
+      config: testConfig(),
+      trayRepository: FakeTrayRepository(),
+      printersRepository: FakePrintersRepository([_printer]),
+      diagnosticsRepository: diagnostics ?? FakeDiagnosticsRepository(),
+    ),
+  );
+  final context = tester.element(find.byType(MaterialApp));
+  context.read<ConnectionBloc>().add(const ConnectionStatusChanged(ConnectionStatus.connected));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('shows status, printers and an empty job list', (tester) async {
+    await _pumpPaired(tester);
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('Đã kết nối'), findsOneWidget);
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Windows: HP LaserJet'), findsOneWidget);
+    expect(find.text('Chưa có lệnh in nào.'), findsOneWidget);
+  });
+
+  testWidgets('lists recent jobs', (tester) async {
+    await _pumpPaired(tester);
+    tester
+        .element(find.byType(HomePage))
+        .read<PrintJobsBloc>()
+        .add(
+          PrintJobUpdated(
+            PrintJob(
+              id: 'j1',
+              documentName: 'Facture.pdf',
+              printerName: 'Accueil',
+              status: PrintJobStatus.printed,
+              receivedAt: DateTime(2026, 12, 10, 9),
+            ),
+          ),
+        );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Facture.pdf'), findsOneWidget);
+    expect(find.text('Đã in'), findsOneWidget);
+  });
+
+  testWidgets('checks the connection', (tester) async {
+    await _pumpPaired(tester);
+
+    await tester.tap(find.text('Kiểm tra kết nối'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kết nối tới Leaneo bình thường.'), findsOneWidget);
+  });
+
+  testWidgets('unpairs after confirmation', (tester) async {
+    await _pumpPaired(tester);
+
+    await tester.tap(find.text('Huỷ ghép nối'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Huỷ ghép nối'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kết nối với Leaneo'), findsOneWidget);
+  });
+}

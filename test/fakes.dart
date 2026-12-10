@@ -1,0 +1,65 @@
+import 'dart:async';
+
+import 'package:leaneo_connect/core/errors/app_error.dart';
+import 'package:leaneo_connect/features/connection/domain/connection_status.dart';
+import 'package:leaneo_connect/features/diagnostics/domain/diagnostics_repository.dart';
+import 'package:leaneo_connect/features/printers/domain/printer.dart';
+import 'package:leaneo_connect/features/printers/domain/printers_repository.dart';
+import 'package:leaneo_connect/features/tray/domain/tray_action.dart';
+import 'package:leaneo_connect/features/tray/domain/tray_repository.dart';
+
+class FakeTrayRepository implements TrayRepository {
+  final actionsController = StreamController<TrayAction>.broadcast();
+  final shownStatuses = <ConnectionStatus>[];
+  var isInitialized = false;
+  var showWindowCount = 0;
+  var isQuit = false;
+
+  @override
+  Stream<TrayAction> get actions => actionsController.stream;
+
+  @override
+  Future<void> init() async => isInitialized = true;
+
+  @override
+  Future<void> showStatus(ConnectionStatus status) async => shownStatuses.add(status);
+
+  @override
+  Future<void> showWindow() async => showWindowCount++;
+
+  @override
+  Future<void> quit() async => isQuit = true;
+
+  @override
+  Future<void> dispose() => actionsController.close();
+}
+
+class FakePrintersRepository implements PrintersRepository {
+  FakePrintersRepository([this.printers = const []]);
+
+  List<Printer> printers;
+  AppError? error;
+
+  @override
+  Future<List<Printer>> listPrinters() async {
+    if (error case final error?) throw error;
+    return printers;
+  }
+
+  @override
+  Future<void> rename(String printerId, String displayName) async =>
+      printers = [for (final p in printers) p.id == printerId ? p.copyWith(displayName: displayName) : p];
+
+  @override
+  Future<void> setEnabled(String printerId, {required bool isEnabled}) async =>
+      printers = [for (final p in printers) p.id == printerId ? p.copyWith(isEnabled: isEnabled) : p];
+}
+
+class FakeDiagnosticsRepository implements DiagnosticsRepository {
+  AppError? error;
+
+  @override
+  Future<void> checkConnection() async {
+    if (error case final error?) throw error;
+  }
+}

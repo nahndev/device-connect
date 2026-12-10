@@ -16,6 +16,10 @@ final class ConnectionStatusChanged extends ConnectionEvent {
   List<Object?> get props => [status];
 }
 
+final class ConnectionReconnectRequested extends ConnectionEvent {
+  const ConnectionReconnectRequested();
+}
+
 final class ConnectionUnpaired extends ConnectionEvent {
   const ConnectionUnpaired();
 }

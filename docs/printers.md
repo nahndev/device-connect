@@ -19,5 +19,6 @@ Enable / disable, refresh status, rename (display name only), test page, view lo
 
 ## Current state
 
-- Done: `wc_list_printers` stub (`[]`).
-- To do: printer entity and repository, native enumeration and watching, sync queue, printer list, per-printer log.
+- Done: `Printer` entity, `PrintersRepositoryImpl` over `WindowsPrinters.listJson` (expects `[{id, name, status}]`, `status` = `PrinterStatus` name), `PrintersBloc`, `PrintersSection` (list, enable switch, rename, refresh).
+- Display name and enabled are kept in memory until the sync exists.
+- To do: native enumeration and watching, sync queue, test page and per-printer log (menu items disabled).

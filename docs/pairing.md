@@ -17,5 +17,5 @@ Unpaired in Leaneo → tokens refused, Mercure closed, back to `PairingPage`.
 
 ## Current state
 
-- Done: `PairingBloc` normalizes and validates the code (`ErrorCode.invalidPairingCode`).
+- Done: `PairingBloc` normalizes and validates the code (`ErrorCode.invalidPairingCode`); `PairingPage` formats the code as typed (`PairingCodeFormatter`) and shows spec messages. The browser button is disabled until the OAuth flow exists.
 - To do: pairing repository, browser flow and deep link, store `connectId` with DPAPI, unpair.

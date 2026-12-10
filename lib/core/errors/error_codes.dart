@@ -5,5 +5,6 @@ abstract final class ErrorCode {
   static const invalidServerUrl = 'INVALID_SERVER_URL';
   static const invalidPairingCode = 'INVALID_PAIRING_CODE';
   static const deviceRevoked = 'DEVICE_REVOKED';
+  static const printersUnavailable = 'PRINTERS_UNAVAILABLE';
   static const unknown = 'UNKNOWN';
 }

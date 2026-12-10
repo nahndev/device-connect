@@ -25,6 +25,7 @@ class AppConfig {
     required this.oauthScope,
     required this.connectTimeout,
     required this.reconnectMaxDelay,
+    this.appVersion = '',
   });
 
   factory AppConfig.fromEnvironment() => const AppConfig(
@@ -54,6 +55,7 @@ class AppConfig {
     oauthScope: String.fromEnvironment('OAUTH_SCOPE'),
     connectTimeout: Duration(seconds: int.fromEnvironment('CONNECT_TIMEOUT_SECONDS', defaultValue: 30)),
     reconnectMaxDelay: Duration(seconds: int.fromEnvironment('RECONNECT_MAX_DELAY_SECONDS', defaultValue: 60)),
+    appVersion: String.fromEnvironment('FLUTTER_BUILD_NAME'),
   );
 
   final String env;
@@ -79,6 +81,9 @@ class AppConfig {
   final String oauthScope;
   final Duration connectTimeout;
   final Duration reconnectMaxDelay;
+
+  /// Set by `flutter build` / `flutter run` from the pubspec version.
+  final String appVersion;
 
   /// Missing required keys, e.g. when run without `--dart-define-from-file`.
   List<String> get missingKeys => [

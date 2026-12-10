@@ -1,13 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leaneo_connect/app/app.dart';
+import 'package:leaneo_connect/features/connection/domain/connection_status.dart';
 
+import 'fakes.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('shows the pairing screen when not paired', (tester) async {
-    await tester.pumpWidget(App(config: testConfig()));
+  testWidgets('shows the pairing screen and a red tray icon when not paired', (tester) async {
+    final tray = FakeTrayRepository();
+    await tester.pumpWidget(
+      App(config: testConfig(), trayRepository: tray, printersRepository: FakePrintersRepository()),
+    );
+    await tester.pump();
 
     expect(find.text('Kết nối với Leaneo'), findsOneWidget);
     expect(find.text('Mã ghép nối'), findsOneWidget);
+    expect(tray.isInitialized, isTrue);
+    expect(tray.shownStatuses, [ConnectionStatus.unpaired]);
   });
 }

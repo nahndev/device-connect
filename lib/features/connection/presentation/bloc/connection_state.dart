@@ -1,17 +1,22 @@
 part of 'connection_bloc.dart';
 
-/// Tray icon colors (A3): connected = green, reconnecting = orange, failed = red.
-enum ConnectionStatus { unpaired, connected, reconnecting, failed }
-
 class ConnectionState extends Equatable {
-  const ConnectionState({this.status = ConnectionStatus.unpaired});
+  const ConnectionState({this.status = ConnectionStatus.unpaired, this.connectName, this.siteName});
 
   final ConnectionStatus status;
 
+  /// Set by pairing.
+  final String? connectName;
+  final String? siteName;
+
   bool get isPaired => status != ConnectionStatus.unpaired;
 
-  ConnectionState copyWith({ConnectionStatus? status}) => ConnectionState(status: status ?? this.status);
+  ConnectionState copyWith({ConnectionStatus? status, String? connectName, String? siteName}) => ConnectionState(
+    status: status ?? this.status,
+    connectName: connectName ?? this.connectName,
+    siteName: siteName ?? this.siteName,
+  );
 
   @override
-  List<Object?> get props => [status];
+  List<Object?> get props => [status, connectName, siteName];
 }

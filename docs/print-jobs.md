@@ -17,4 +17,5 @@ The main window shows the 20 most recent jobs.
 ## Current state
 
 - Done: `wc_print_pdf` stub (`-1`).
-- To do: job entity and repository, download + SHA-256, native printing, status reporting, recent jobs list.
+- Done: `PrintJob` entity, `PrintJobsBloc` (`PrintJobUpdated`, keeps `maxRecentJobs`), `RecentJobsSection`.
+- To do: job repository, download + SHA-256, native printing, status reporting.

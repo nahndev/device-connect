@@ -19,7 +19,7 @@ Windows app (Microsoft Store) that receives print jobs from Leaneo and prints th
 - Tech stack, folder structure, running the project: `README.md`
 - Config keys and environments: `docs/config.md`
 - Functional spec (Vietnamese): `Leaneo Connect - Printer and devices.md` — Part A (Connect app), Part B (Leaneo side), §4 security / job flow / config, §5 tech stack
-- Features: `docs/pairing.md`, `docs/connection.md`, `docs/printers.md`, `docs/print-jobs.md`
+- Features: `docs/pairing.md`, `docs/connection.md`, `docs/tray.md`, `docs/printers.md`, `docs/print-jobs.md`, `docs/diagnostics.md`
 - Native core (C ABI spec and FFI rules): `packages/windows_core/README.md`
 - Task list: `TASKS.md`
 

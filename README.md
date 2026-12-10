@@ -56,5 +56,5 @@ dart run msix:create
 ## 4. Docs
 
 - [Config](docs/config.md)
-- Features: [pairing](docs/pairing.md), [connection](docs/connection.md), [printers](docs/printers.md), [print jobs](docs/print-jobs.md)
+- Features: [pairing](docs/pairing.md), [connection](docs/connection.md), [tray](docs/tray.md), [printers](docs/printers.md), [print jobs](docs/print-jobs.md), [diagnostics](docs/diagnostics.md)
 - Rules: [RULE.md](RULE.md)
