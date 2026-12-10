@@ -1,15 +1,15 @@
 # Run with `dart run ffigen --config ffigen.yaml`.
-name: LeaneoWindowsBindings
+name: WindowsCoreBindings
 description: |
-  Bindings for `src/leaneo_windows.h`.
+  Bindings for `src/windows_core.h` (includes one header per area).
 
   Regenerate bindings with `dart run ffigen --config ffigen.yaml`.
-output: 'lib/leaneo_windows_bindings_generated.dart'
+output: 'lib/src/bindings_generated.dart'
 headers:
   entry-points:
-    - 'src/leaneo_windows.h'
+    - 'src/windows_core.h'
   include-directives:
-    - 'src/leaneo_windows.h'
+    - 'src/*.h'
 ffi-native:
 comments:
   style: any

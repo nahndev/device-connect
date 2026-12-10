@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
-const _project = 'native/LeaneoWindows/LeaneoWindows.csproj';
+const _project = 'native/WindowsCore/WindowsCore.csproj';
 
 // Builds the .NET Native AOT library and bundles it as a code asset.
 // Only runs when targeting Windows; other targets (e.g. `flutter test` on macOS) skip it.
@@ -32,11 +32,11 @@ void main(List<String> args) async {
     output.assets.code.add(
       CodeAsset(
         package: input.packageName,
-        name: 'leaneo_windows_bindings_generated.dart',
+        name: 'src/bindings_generated.dart',
         linkMode: DynamicLoadingBundled(),
-        file: outDir.resolve('leaneo_windows.dll'),
+        file: outDir.resolve('windows_core.dll'),
       ),
     );
-    output.dependencies.add(input.packageRoot.resolve('native/LeaneoWindows/'));
+    output.dependencies.add(input.packageRoot.resolve('native/WindowsCore/'));
   });
 }

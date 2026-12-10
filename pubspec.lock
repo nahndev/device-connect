@@ -323,13 +323,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.2"
-  leaneo_windows:
-    dependency: "direct main"
-    description:
-      path: "packages/leaneo_windows"
-      relative: true
-    source: path
-    version: "0.1.0"
   lints:
     dependency: transitive
     description:
@@ -727,6 +720,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.5.2"
+  windows_core:
+    dependency: "direct main"
+    description:
+      path: "packages/windows_core"
+      relative: true
+    source: path
+    version: "0.1.0"
   yaml:
     dependency: transitive
     description:

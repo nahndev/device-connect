@@ -15,8 +15,8 @@ Tickets of `<version>` already live in `changelogs/<version>/` (see `/ticket`).
 | --- | --- |
 | `pubspec.yaml` | `version: <version>+<build>` — keep the `+<build>` part and increase it by 1 (MSIX and Store need a growing build number) |
 | `packages/*/pubspec.yaml` | `version: <version>` |
-| `packages/leaneo_windows/native/LeaneoWindows/LeaneoWindows.csproj` | `<Version><version></Version>` |
-| `packages/leaneo_windows/native/LeaneoWindows/Exports.cs` | the string returned by `lw_version` |
+| `packages/windows_core/native/WindowsCore/WindowsCore.csproj` | `<Version><version></Version>` |
+| `packages/windows_core/native/WindowsCore/Common/CommonExports.cs` | the string returned by `wc_version` |
 
 Edit only these fields; keep the rest and formatting untouched.
 

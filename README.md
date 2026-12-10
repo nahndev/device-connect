@@ -5,7 +5,7 @@ Windows app (Microsoft Store) that receives print jobs from Leaneo and prints th
 ## 1. Tech Stack
 
 - App: Flutter (Windows desktop), `flutter_bloc`, `dio`, `tray_manager`, `window_manager`
-- Windows core: .NET Native AOT DLL with a C ABI, called through `dart:ffi` ([packages/leaneo_windows](packages/leaneo_windows/README.md))
+- Windows core: .NET Native AOT DLL with a C ABI, called through `dart:ffi` ([packages/windows_core](packages/windows_core/README.md))
 - Real-time jobs: Mercure (SSE over HTTPS); status back through the Leaneo REST API
 - Packaging: MSIX, Microsoft Store
 - Server (not in this repo): PHP / Symfony + Mercure hub
@@ -20,7 +20,7 @@ lib/
 └── shared/widgets/
 test/                     # mirrors lib/
 config/                   # local.env, staging.env, production.env
-packages/leaneo_windows/  # Windows core
+packages/windows_core/  # Windows core
 changelogs/               # tickets: <version>/<name>.md
 docs/                     # config and features
 ```

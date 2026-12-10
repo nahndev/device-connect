@@ -18,17 +18,17 @@
   - Bloc states: `<Name>State` with a `status` enum, or a `sealed` hierarchy when states carry different data
   - Private members: `_name`
 - Config keys (`config/*.env`, spec §4.3): `UPPER_SNAKE_CASE`
-- C ABI functions: `lw_<verb>_<noun>` (`lw_list_printers`)
+- C ABI functions: `wc_<verb>_<noun>` (`wc_list_printers`)
 
 ## Structure
 
 - Feature-first: `lib/features/<feature>/{data,domain,presentation/{bloc,view}}`.
   - `domain/`: entities and repository contracts, pure Dart (no Flutter, dio or FFI imports).
-  - `data/`: repository implementations, API calls (dio), Mercure, native calls (`leaneo_windows`).
+  - `data/`: repository implementations, API calls (dio), Mercure, native calls (`windows_core`).
   - `presentation/`: blocs and widgets; depends on `domain/` only.
 - A feature MAY import another feature's `domain/` and blocs; it MUST NOT import another feature's `data/` or `view/` internals.
 - Code used by ≥ 2 features goes to `lib/core/` (non-UI) or `lib/shared/` (widgets); otherwise it stays in its feature.
-- `packages/` hold code that must stay apart from the app: native/platform code (`leaneo_windows`). `packages/` **must not** import the app.
+- `packages/` hold code that must stay apart from the app: native/platform code (`windows_core`). `packages/` **must not** import the app.
 
 ## Constants rules
 
@@ -63,9 +63,9 @@
 
 ## FFI rules
 
-- `packages/leaneo_windows/src/leaneo_windows.h` and `native/LeaneoWindows/Exports.cs` MUST stay in sync; regenerate bindings with ffigen after each header change and commit them
-- Strings are UTF-8; strings returned by the library MUST be released with `lw_free`
-- Only the package's `lib/leaneo_windows.dart` calls the generated bindings; the app uses that Dart API
+- Each area header `packages/windows_core/src/<area>.h` and its `native/WindowsCore/<Area>/<Area>Exports.cs` MUST stay in sync; areas depend only on `Common`/`common`, never on each other; regenerate bindings with ffigen after each header change and commit them
+- Strings are UTF-8; strings returned by the library MUST be released with `wc_free`
+- Only the package's `lib/src/` calls the generated bindings, one folder per native area and one class per use inside it (`printer/`: `WindowsPrinters`, `WindowsPrinting`, ...); the app imports `package:windows_core/windows_core.dart`
 - Native calls that may block (printing, waiting on the spooler) MUST NOT run on the UI isolate
 - Every exported function MUST catch all exceptions and turn them into an error code
 

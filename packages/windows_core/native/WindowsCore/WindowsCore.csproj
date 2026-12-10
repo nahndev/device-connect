@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <AssemblyName>leaneo_windows</AssemblyName>
-    <RootNamespace>LeaneoWindows</RootNamespace>
+    <AssemblyName>windows_core</AssemblyName>
+    <RootNamespace>WindowsCore</RootNamespace>
     <Version>0.1.0</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

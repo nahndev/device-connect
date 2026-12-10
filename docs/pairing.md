@@ -9,7 +9,7 @@
 
 ## 2. Register the device
 
-1. `leaneo_windows` creates a non-exportable ECDSA P-256 key in CNG (TPM when available).
+1. `windows_core` creates a non-exportable ECDSA P-256 key in CNG (TPM when available).
 2. Connect sends ticket + public key + device info; Leaneo returns `connectId`.
 3. Access token (15 min) from `ENDPOINT_TOKEN` with a signed JWT (`private_key_jwt`). No password or refresh token stored.
 

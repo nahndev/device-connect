@@ -19,5 +19,5 @@ Enable / disable, refresh status, rename (display name only), test page, view lo
 
 ## Current state
 
-- Done: `lw_list_printers` stub (`[]`).
+- Done: `wc_list_printers` stub (`[]`).
 - To do: printer entity and repository, native enumeration and watching, sync queue, printer list, per-printer log.

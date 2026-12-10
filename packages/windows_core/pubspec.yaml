@@ -1,4 +1,4 @@
-name: leaneo_windows
+name: windows_core
 description: "Windows core of Leaneo Connect: .NET Native AOT library (printers, silent printing, CNG keys, DPAPI) called via dart:ffi."
 version: 0.1.0
 publish_to: none

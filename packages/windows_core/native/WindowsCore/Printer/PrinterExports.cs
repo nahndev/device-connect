@@ -1,0 +1,15 @@
+using System.Runtime.InteropServices;
+
+namespace WindowsCore.Printer;
+
+// C ABI declared in src/printer.h. Keep both in sync.
+// Entry points only: marshal arguments and delegate to one class per use in this folder.
+public static class PrinterExports
+{
+    [UnmanagedCallersOnly(EntryPoint = "wc_list_printers")]
+    public static IntPtr ListPrinters() => Marshal.StringToCoTaskMemUTF8(PrinterDiscovery.ListJson());
+
+    [UnmanagedCallersOnly(EntryPoint = "wc_print_pdf")]
+    public static int PrintPdf(IntPtr printerName, IntPtr pdfPath) =>
+        PdfPrinter.Print(Marshal.PtrToStringUTF8(printerName) ?? "", Marshal.PtrToStringUTF8(pdfPath) ?? "");
+}

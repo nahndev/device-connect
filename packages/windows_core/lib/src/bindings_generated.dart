@@ -6,15 +6,15 @@ import 'dart:ffi' as ffi;
 
 /// Library version, e.g. "0.1.0".
 @ffi.Native<ffi.Pointer<ffi.Char> Function()>()
-external ffi.Pointer<ffi.Char> lw_version();
+external ffi.Pointer<ffi.Char> wc_version();
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>()
+external void wc_free(ffi.Pointer<ffi.Void> ptr);
 
 /// Printers installed in Windows, as a JSON array.
 @ffi.Native<ffi.Pointer<ffi.Char> Function()>()
-external ffi.Pointer<ffi.Char> lw_list_printers();
+external ffi.Pointer<ffi.Char> wc_list_printers();
 
 /// Prints a PDF silently. Returns 0 on success, otherwise an error code.
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>()
-external int lw_print_pdf(ffi.Pointer<ffi.Char> printer_name, ffi.Pointer<ffi.Char> pdf_path);
-
-@ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>()
-external void lw_free(ffi.Pointer<ffi.Void> ptr);
+external int wc_print_pdf(ffi.Pointer<ffi.Char> printer_name, ffi.Pointer<ffi.Char> pdf_path);

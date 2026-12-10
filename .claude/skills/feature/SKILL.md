@@ -14,7 +14,7 @@ Argument: `<feature>` — feature name in `snake_case` (see `RULE.md` at the rep
    ```
    <feature>/
    ├── data/
-   │   └── <feature>_repository_impl.dart     # API (dio), Mercure, native (leaneo_windows)
+   │   └── <feature>_repository_impl.dart     # API (dio), Mercure, native (windows_core)
    ├── domain/
    │   ├── <entity>.dart                       # Equatable, immutable
    │   └── <feature>_repository.dart           # abstract interface class
@@ -41,5 +41,5 @@ Argument: `<feature>` — feature name in `snake_case` (see `RULE.md` at the rep
 ## Notes
 
 - A feature may import another feature's `domain/` and blocs, never its `data/` or `view/`.
-- Widgets never call repositories, dio or `leaneo_windows`; they dispatch events to the bloc.
+- Widgets never call repositories, dio or `windows_core`; they dispatch events to the bloc.
 - Blocking native calls (printing) run off the UI isolate, inside `data/`.
