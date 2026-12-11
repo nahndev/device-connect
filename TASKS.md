@@ -75,13 +75,13 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 ## 4. Token và interceptor (§4.1)
 
 - [x] `DeviceService.requestToken` gửi form OAuth 2.0 (`grant_type=client_credentials`, `client_id`); mock `/token` nhận form và trả `mercure_token`.
-- [ ] `lib/core/auth/token_provider.dart`: tạo JWT (claims ở mục hợp đồng), ký bằng `DeviceKey.sign`, gọi `DeviceService.requestToken`, cache `access_token` và `mercure_token` tới khi hết hạn.
-- [ ] `lib/core/network/auth_interceptor.dart`:
+- [x] `lib/core/auth/token_provider.dart`: tạo JWT (claims ở mục hợp đồng), ký bằng `DeviceKey.sign`, gọi `DeviceService.requestToken`, cache `access_token` và `mercure_token` tới 60 s trước khi hết hạn; các lời gọi đồng thời dùng chung một request; stream `revocations`.
+- [x] `lib/core/network/auth_interceptor.dart` (`Interceptor` thường, không dùng `QueuedInterceptor` vì `/token` đi qua cùng Dio sẽ bị kẹt):
   - gắn Bearer vào request;
   - 401 hết hạn thì xin token mới và thử lại 1 lần;
-  - `ApiClient` đã báo `AppError(deviceRevoked)`; interceptor chỉ phát stream `revocations`.
-- [ ] Gắn interceptor vào `ApiClient` và đăng ký trong `lib/app/di.dart`; các service không đổi. Request `/token` không được đi qua auth (dùng `ApiClient` riêng không có interceptor, hoặc cờ bỏ qua auth) để tránh gọi vòng.
-- [ ] Test: token cache và refresh, retry khi 401.
+  - `ApiClient` đã báo `AppError(deviceRevoked)`; interceptor chỉ gọi `TokenProvider.reportRevoked` (stream `revocations`).
+- [x] `ApiClient.authenticate(tokens)` gắn interceptor; `TokenProvider` đăng ký trong `lib/app/di.dart` (`lazy: false`). `/pair`, `/token` và HEAD chẩn đoán gọi với `isPublic: true` nên không đi qua auth.
+- [x] Test: JWT và claims, cache và refresh, dùng chung request, thu hồi; Bearer, request public, retry 1 lần khi 401, `DEVICE_REVOKED` không retry, lỗi khi lấy token giữ đúng mã.
 
 ## 5. Kết nối Mercure (A3, A7, §4.2)
 

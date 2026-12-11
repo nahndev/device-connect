@@ -21,7 +21,7 @@ class DeviceService {
   /// [request] holds `{code}` or `{authorizationCode, codeVerifier, redirectUri}`, plus `publicKey` and `device`.
   /// Returns `{connectId, connectName, customerName, siteName, pairedAt}`.
   Future<Map<String, Object?>> pair(Map<String, Object?> request) =>
-      _api.post<Map<String, Object?>>('/pair', data: request, errors: _pairErrors);
+      _api.post<Map<String, Object?>>('/pair', data: request, errors: _pairErrors, isPublic: true);
 
   /// OAuth 2.0 client credentials with a JWT signed by the device key (`private_key_jwt`, RFC 7523), sent as a form.
   /// Returns `{access_token, token_type, expires_in, mercure_token}`; `mercure_token` subscribes to the Mercure hub.
@@ -35,6 +35,7 @@ class DeviceService {
           'client_assertion': clientAssertion,
         },
         options: Options(contentType: Headers.formUrlEncodedContentType),
+        isPublic: true,
       );
 
   Future<void> unpair() => _api.post<void>('/unpair');

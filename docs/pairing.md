@@ -15,6 +15,11 @@
 
 Unpaired in Leaneo → tokens refused, Mercure closed, back to `PairingPage`.
 
+Tokens at run time:
+- `TokenProvider` (`lib/core/auth/`) builds the JWT (`iss` = `sub` = `connectId`, `aud` = `<SERVER_API_URL>/token`, `iat`, `exp` +60 s, random `jti`), signs it with `DeviceKey.sign`, and caches `access_token` and `mercure_token` until 60 s before `expires_in`. Concurrent callers share one request.
+- `AuthInterceptor`, attached with `ApiClient.authenticate`, adds the Bearer token; on 401 it renews the token and retries once. Calls made with `isPublic: true` (`/pair`, `/token`, the diagnostics HEAD) carry no token, which avoids a loop through `/token`.
+- `DEVICE_REVOKED` (from `/token` or any call) → `TokenProvider.revocations` fires; the connection loop (step 5) listens to it.
+
 ## Current state
 
 - Done (code): `PairingBloc` normalizes and validates the code, then calls `PairingRepository.pairWithCode`: `DeviceKey.ensure` and `publicJwk` (`WindowsDeviceKey`, CNG via `windows_core` in an isolate), device info (`Platform.localHostname`, `Platform.operatingSystemVersion`, `AppConfig.appVersion`), `DeviceService.pair`, then `CredentialsStore.save`. Errors stay `AppError` (`invalidPairingCode`, `pairingRateLimited`, `noNetwork`, `deviceKeyFailed`, `serverError` for an incomplete response).

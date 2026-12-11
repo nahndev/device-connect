@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/auth/device_key.dart';
+import '../core/auth/token_provider.dart';
 import '../core/auth/windows_device_key.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
@@ -55,6 +56,21 @@ class AppDependencies extends StatelessWidget {
       ),
       RepositoryProvider<DeviceService>(create: (context) => DeviceService(context.read<ApiClient>())),
       RepositoryProvider<DeviceKey>(create: (_) => deviceKey ?? const WindowsDeviceKey()),
+      RepositoryProvider<TokenProvider>(
+        lazy: false,
+        create: (context) {
+          final api = context.read<ApiClient>();
+          final tokens = TokenProvider(
+            context.read<DeviceService>(),
+            context.read<DeviceKey>(),
+            context.read<CredentialsStore>(),
+            config,
+          );
+          api.authenticate(tokens);
+          return tokens;
+        },
+        dispose: (tokens) => tokens.dispose(),
+      ),
       RepositoryProvider<PairingRepository>(
         create: (context) =>
             pairingRepository ??
