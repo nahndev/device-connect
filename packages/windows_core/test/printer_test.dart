@@ -24,6 +24,13 @@ void main() {
     expect(WindowsPrinters.waitForChange(const Duration(milliseconds: 10)), isA<bool>());
   });
 
+  test('an empty printer name is rejected', () {
+    expect(
+      () => WindowsPrinting.printPdf('', _pdf().path),
+      throwsA(isA<WindowsCoreException>().having((e) => e.code, 'code', WindowsCoreException.invalidArgument)),
+    );
+  });
+
   test('an unknown printer is not found', () {
     expect(
       () => WindowsPrinting.printPdf('No such printer ${DateTime.now().microsecondsSinceEpoch}', _pdf().path),
