@@ -11,6 +11,29 @@ external ffi.Pointer<ffi.Char> wc_version();
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Void>)>()
 external void wc_free(ffi.Pointer<ffi.Void> ptr);
 
+/// Creates the key if missing. Returns 0 on success, otherwise an error code.
+/// *out_is_hardware is 1 when the key is in the TPM (Platform Crypto Provider), 0 when in software.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Int32>)>()
+external int wc_key_ensure(ffi.Pointer<ffi.Char> key_name, ffi.Pointer<ffi.Int32> out_is_hardware);
+
+/// Public key as a JWK JSON object {"kty":"EC","crv":"P-256","x":...,"y":...}, released with wc_free.
+/// Returns 0 on success, otherwise an error code.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
+external int wc_key_public_jwk(ffi.Pointer<ffi.Char> key_name, ffi.Pointer<ffi.Pointer<ffi.Char>> out_jwk);
+
+/// ES256 signature of UTF-8 data (e.g. a JWS signing input): base64url of r||s (64 bytes), released with wc_free.
+/// Returns 0 on success, otherwise an error code.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
+external int wc_key_sign(
+  ffi.Pointer<ffi.Char> key_name,
+  ffi.Pointer<ffi.Char> data,
+  ffi.Pointer<ffi.Pointer<ffi.Char>> out_signature,
+);
+
+/// Deletes the key; 0 also when it does not exist. Returns 0 on success, otherwise an error code.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>()
+external int wc_key_delete(ffi.Pointer<ffi.Char> key_name);
+
 /// Printers installed in Windows, as a JSON array.
 @ffi.Native<ffi.Pointer<ffi.Char> Function()>()
 external ffi.Pointer<ffi.Char> wc_list_printers();

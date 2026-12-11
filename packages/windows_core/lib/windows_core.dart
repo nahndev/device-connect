@@ -3,6 +3,7 @@ library;
 
 export 'src/common/windows_core_exception.dart';
 export 'src/common/windows_library.dart';
+export 'src/crypto/windows_keys.dart';
 export 'src/printer/windows_printers.dart';
 export 'src/printer/windows_printing.dart';
 export 'src/protection/windows_protection.dart';

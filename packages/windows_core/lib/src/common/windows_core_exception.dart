@@ -5,6 +5,8 @@ class WindowsCoreException implements Exception {
   static const notImplemented = -1;
   static const invalidArgument = -2;
   static const protectionFailed = -3;
+  static const keyNotFound = -4;
+  static const keyFailed = -5;
 
   final int code;
 

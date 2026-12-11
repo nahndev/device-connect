@@ -4,12 +4,13 @@ Windows core of Leaneo Connect: a .NET Native AOT library (`native/WindowsCore`)
 
 ## Layout
 
-One folder per area (`common`, `printer`, `protection`, later `crypto`, `nfc`, ...) in each layer. An area depends only on `common`, never on another area.
+One folder per area (`common`, `printer`, `crypto`, `protection`, later `nfc`, ...) in each layer. An area depends only on `common`, never on another area.
 
 ```
 src/
 ├── windows_core.h              # entry for ffigen: includes the area headers
 ├── common.h                    # wc_version, wc_free
+├── crypto.h                    # wc_key_ensure, wc_key_public_jwk, wc_key_sign, wc_key_delete
 ├── printer.h                   # wc_list_printers, wc_print_pdf
 └── protection.h                # wc_protect, wc_unprotect
 native/WindowsCore/
@@ -17,12 +18,13 @@ native/WindowsCore/
 ├── Common/                     # CommonExports.cs, NativeErrors.cs, shared helpers
 ├── Printer/                    # PrinterExports.cs, PrinterDiscovery.cs (list), PdfPrinter.cs (print)
 ├── Protection/                 # ProtectionExports.cs, DataProtection.cs (DPAPI), Crypt32.cs (P/Invoke)
-└── Crypto/
+└── Crypto/                     # CryptoExports.cs, DeviceKey.cs (CNG/TPM), PublicJwk.cs (JSON context)
 lib/
 ├── windows_core.dart           # public Dart API: exports every class of every area
 └── src/
     ├── bindings_generated.dart # generated
     ├── common/                 # native_strings.dart (UTF-8 / wc_free / out params), windows_core_exception.dart, windows_library.dart
+    ├── crypto/                 # windows_keys.dart (device key)
     ├── printer/                # windows_printers.dart (list), windows_printing.dart (print), models
     └── protection/             # windows_protection.dart (DPAPI)
 test/                           # <area>_test.dart
@@ -55,11 +57,17 @@ No other area changes.
 | `int32_t wc_print_pdf(const char *printer_name, const char *pdf_path)` | `0` or error code | Stub (`-1`) |
 | `int32_t wc_protect(const char *plain_text, char **out_protected)` | `0` and base64 ciphertext in `*out_protected` (DPAPI, current user), or error code | Implemented, not yet built on Windows |
 | `int32_t wc_unprotect(const char *protected_base64, char **out_plain_text)` | `0` and UTF-8 text in `*out_plain_text`, or error code | Implemented, not yet built on Windows |
+| `int32_t wc_key_ensure(const char *key_name, int32_t *out_is_hardware)` | `0`, creates the ECDSA P-256 key if missing (TPM, else software KSP, non-exportable); `*out_is_hardware` = `1` in the TPM | Implemented, not yet built on Windows |
+| `int32_t wc_key_public_jwk(const char *key_name, char **out_jwk)` | `0` and `{"kty":"EC","crv":"P-256","x","y"}` (base64url) in `*out_jwk` | Implemented, not yet built on Windows |
+| `int32_t wc_key_sign(const char *key_name, const char *data, char **out_signature)` | `0` and ES256 signature of UTF-8 `data`, base64url of r‖s (64 bytes) | Implemented, not yet built on Windows |
+| `int32_t wc_key_delete(const char *key_name)` | `0`, also when the key does not exist | Implemented, not yet built on Windows |
 | `void wc_free(void *ptr)` | Frees a returned string | Done |
 
-Error codes (`NativeErrors.cs`, `WindowsCoreException`): `0` = success, `-1` = not implemented, `-2` = invalid argument (null, not base64), `-3` = protection failed (DPAPI error, data from another user or machine).
+Error codes (`NativeErrors.cs`, `WindowsCoreException`): `0` = success, `-1` = not implemented, `-2` = invalid argument (null, not base64), `-3` = protection failed (DPAPI error, data from another user or machine), `-4` = key not found, `-5` = key operation failed (CNG/TPM error).
 
-Out-param strings are set only on success; Dart reads them with `takeNativeOutString`.
+Out-param strings are set only on success; Dart reads them with `takeNativeOutString` and checks codes with `checkNativeCode`.
+
+Keys are per Windows user. Creating a TPM key may take seconds: call `wc_key_*` off the UI isolate.
 
 ## Commands
 

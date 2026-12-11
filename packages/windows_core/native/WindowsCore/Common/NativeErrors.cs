@@ -7,4 +7,6 @@ public static class NativeErrors
     public const int NotImplemented = -1;
     public const int InvalidArgument = -2;
     public const int ProtectionFailed = -3;
+    public const int KeyNotFound = -4;
+    public const int KeyFailed = -5;
 }

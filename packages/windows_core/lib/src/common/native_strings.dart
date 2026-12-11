@@ -29,10 +29,14 @@ T withNativeStrings<T>(List<String> values, T Function(List<Pointer<Char>> point
 String takeNativeOutString(int Function(Pointer<Pointer<Char>> out) call) {
   final out = calloc<Pointer<Char>>();
   try {
-    final code = call(out);
-    if (code != 0) throw WindowsCoreException(code);
+    checkNativeCode(call(out));
     return takeNativeString(out.value);
   } finally {
     calloc.free(out);
   }
+}
+
+/// Throws [WindowsCoreException] when [code] is not 0.
+void checkNativeCode(int code) {
+  if (code != 0) throw WindowsCoreException(code);
 }

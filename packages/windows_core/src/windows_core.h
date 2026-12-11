@@ -5,6 +5,7 @@
 // Strings are UTF-8. Strings returned by the library must be released with wc_free.
 
 #include "common.h"
+#include "crypto.h"
 #include "printer.h"
 #include "protection.h"
 
