@@ -1,0 +1,72 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "App: local (debug)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "flutterMode": "debug",
+      "toolArgs": ["--dart-define-from-file=config/local.env"]
+    },
+    {
+      "name": "App: staging (debug)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "flutterMode": "debug",
+      "toolArgs": ["--dart-define-from-file=config/staging.env"]
+    },
+    {
+      "name": "App: staging (profile)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "flutterMode": "profile",
+      "toolArgs": ["--dart-define-from-file=config/staging.env"]
+    },
+    {
+      "name": "App: production (debug)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "flutterMode": "debug",
+      "toolArgs": ["--dart-define-from-file=config/production.env"]
+    },
+    {
+      "name": "App: production (release)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "windows",
+      "flutterMode": "release",
+      "toolArgs": ["--dart-define-from-file=config/production.env"]
+    },
+    {
+      "name": "Mock server",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/mock",
+      "program": "${workspaceFolder}/mock/server.js",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Tests",
+      "type": "dart",
+      "request": "launch",
+      "program": "test/"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "App: local + Mock server",
+      "configurations": ["Mock server", "App: local (debug)"],
+      "stopAll": true
+    }
+  ]
+}
