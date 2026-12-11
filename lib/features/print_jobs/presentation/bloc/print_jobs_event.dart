@@ -7,6 +7,11 @@ sealed class PrintJobsEvent extends Equatable {
   List<Object?> get props => [];
 }
 
+/// Starts receiving jobs.
+final class PrintJobsStarted extends PrintJobsEvent {
+  const PrintJobsStarted();
+}
+
 /// A job was received or changed status.
 final class PrintJobUpdated extends PrintJobsEvent {
   const PrintJobUpdated(this.job);

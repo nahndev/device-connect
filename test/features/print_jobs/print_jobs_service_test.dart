@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
+import 'package:device_connect/core/errors/app_error.dart';
 import 'package:device_connect/features/print_jobs/data/print_jobs_service.dart';
 import 'package:device_connect/features/print_jobs/domain/print_job_status.dart';
 
@@ -37,5 +39,13 @@ void main() {
     expect(adapter.requests.first.path, '/jobs/$_jobId/status');
     expect(adapter.requests.first.data, {'status': 'printed'});
     expect(adapter.requests.last.data, {'status': 'failed', 'errorCode': 'PRINT_FAILED'});
+  });
+
+  test('a 409 on a status report means the job was cancelled', () {
+    final service = PrintJobsService(fakeApiClient(FakeHttpAdapter((_) => jsonBody({'error': 'JOB_CANCELLED'}, 409))));
+    expect(
+      service.reportStatus(_jobId, PrintJobStatus.printing),
+      throwsA(isA<AppError>().having((e) => e.code, 'code', ErrorCode.jobCancelled)),
+    );
   });
 }

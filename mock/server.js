@@ -11,6 +11,9 @@ const PORT = process.env.PORT || 8000;
 const MERCURE_PORT = process.env.MERCURE_PORT || 51338;
 const MERCURE_HEARTBEAT_MS = 15 * 1000;
 const MERCURE_HISTORY_SIZE = 200;
+const JOB_MAX_ATTEMPTS = 3;
+// Retry delays after a failed attempt (spec §4.2: +30 s, then +2 min); MOCK_FAST_RETRY=1 shortens them to seconds.
+const JOB_RETRY_DELAYS_MS = process.env.MOCK_FAST_RETRY ? [3 * 1000, 6 * 1000] : [30 * 1000, 2 * 60 * 1000];
 const TOKEN_TTL_SECONDS = 15 * 60;
 const PAIRING_CODE_TTL_MS = 15 * 60 * 1000;
 const PAIRING_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford Base32, no I L O U
@@ -47,7 +50,8 @@ const mercureSubscribers = new Map();
 /** Recent events, replayed after `Last-Event-ID`. @type {Array<{id: string, connectId: string, type: string, data: string}>} */
 const mercureHistory = [];
 
-/** @type {Map<string, {id: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string}>} */
+/** Status: pending → printing → printed / failed (retried while attempt < maxAttempts) / cancelled.
+ * @type {Map<string, {id: string, connectId: string, documentName: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string, attempt: number, maxAttempts: number, errorCode: string | null, retryTimer: NodeJS.Timeout | null}>} */
 const jobs = new Map();
 
 /** Per Connect, printers by id. @type {Map<string, Map<string, {id: string, windowsName: string, status: string, displayName: string, enabled: boolean, updatedAt: string}>>} */
@@ -283,18 +287,29 @@ app.post('/api/connect/token', (req, res) => {
 
 app.get('/api/connect/jobs/:jobId', requireBearerToken, (req, res) => {
   const job = jobs.get(req.params.jobId);
-  if (!job) {
+  if (!job || job.connectId !== req.connectId) {
     return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
   }
   return res.json({
     id: job.id,
+    documentName: job.documentName,
     printerId: job.printerId,
     printerName: job.printerName,
     fileUrl: `http://localhost:${PORT}/files/${job.id}.pdf`,
     sha256: job.sha256,
-    createdAt: job.createdAt,
-    status: job.status,
+    attempt: job.attempt,
+    maxAttempts: job.maxAttempts,
   });
+});
+
+// ---------------------------------------------------------------------------
+// PrintJobsService.pendingJobIds — GET /api/connect/jobs?status=pending (spec §4.2), after each reconnect.
+// ---------------------------------------------------------------------------
+
+app.get('/api/connect/jobs', requireBearerToken, (req, res) => {
+  const status = req.query.status ?? 'pending';
+  const list = [...jobs.values()].filter((job) => job.connectId === req.connectId && job.status === status);
+  return res.json({ jobs: list.map((job) => ({ id: job.id })) });
 });
 
 app.get('/files/:jobId.pdf', (req, res) => {
@@ -308,22 +323,43 @@ app.get('/files/:jobId.pdf', (req, res) => {
 // PrintJobsService.reportStatus — /api/connect/jobs/:jobId/status (spec §4.2).
 // ---------------------------------------------------------------------------
 
-const VALID_STATUSES = new Set(['printing', 'printed', 'failed', 'cancelled']);
+const VALID_STATUSES = new Set(['printing', 'printed', 'failed']);
 
 app.post('/api/connect/jobs/:jobId/status', requireBearerToken, (req, res) => {
   const job = jobs.get(req.params.jobId);
-  if (!job) {
+  if (!job || job.connectId !== req.connectId) {
     return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
   }
-  const { status, reason } = req.body ?? {};
+  if (job.status === 'cancelled') {
+    return errorResponse(res, 409, 'JOB_CANCELLED', 'The job was cancelled.');
+  }
+  const { status, errorCode, message } = req.body ?? {};
   if (!VALID_STATUSES.has(status)) {
     return errorResponse(res, 400, 'INVALID_STATUS', `status must be one of ${[...VALID_STATUSES].join(', ')}.`);
   }
   job.status = status;
-  job.reason = reason ?? null;
-  console.log(`  job ${job.id} -> ${status}${reason ? ` (${reason})` : ''}`);
+  job.errorCode = errorCode ?? null;
+  console.log(`  job ${job.id} -> ${status}${errorCode ? ` (${errorCode}${message ? `: ${message}` : ''})` : ''}`);
+  if (status === 'failed') scheduleJobRetry(job);
   return res.status(204).send();
 });
+
+// Leaneo retries a failed job (spec §4.2): back to pending and pushed again, up to JOB_MAX_ATTEMPTS attempts.
+function scheduleJobRetry(job) {
+  if (job.attempt >= job.maxAttempts) {
+    console.log(`  job ${job.id} failed for good after ${job.attempt} attempts`);
+    return;
+  }
+  const delay = JOB_RETRY_DELAYS_MS[job.attempt - 1] ?? JOB_RETRY_DELAYS_MS.at(-1);
+  console.log(`  job ${job.id} retried in ${delay / 1000} s`);
+  job.retryTimer = setTimeout(() => {
+    job.retryTimer = null;
+    if (job.status !== 'failed') return;
+    job.attempt += 1;
+    job.status = 'pending';
+    publishMercure(job.connectId, 'job.created', { jobId: job.id });
+  }, delay);
+}
 
 // ---------------------------------------------------------------------------
 // PrintersService.sync — /api/connect/printers/sync (spec A4, B3). Last change wins: displayName / enabled are
@@ -440,17 +476,25 @@ app.get('/.well-known/mercure', mercureHub);
 app.get('/mock/state', (req, res) => {
   res.json({
     devices: [...devices.values()],
-    jobs: [...jobs.values()],
+    jobs: [...jobs.values()].map(publicJob),
     printersByDevice: Object.fromEntries([...printersByDevice].map(([id, printers]) => [id, [...printers.values()]])),
     activeTokens: tokens.size,
     currentPairingCode: currentPairingCode ? describePairingCode(currentPairingCode) : null,
   });
 });
 
+// Creates a job and pushes job.created. Without printerId it targets the first synced printer of the Connect.
 app.post('/mock/jobs', (req, res) => {
-  const { connectId, printerId = 'printer-1', printerName = 'Mock Printer' } = req.body ?? {};
+  const { connectId, documentName = 'Sample.pdf' } = req.body ?? {};
   if (!devices.has(connectId)) {
     return errorResponse(res, 404, 'DEVICE_NOT_FOUND', 'Pair a device first, then pass its connectId.');
+  }
+  const printer = req.body?.printerId
+    ? printersByDevice.get(connectId)?.get(req.body.printerId)
+    : [...(printersByDevice.get(connectId)?.values() ?? [])][0];
+  const printerId = req.body?.printerId ?? printer?.id;
+  if (!printerId) {
+    return errorResponse(res, 400, 'NO_PRINTER', 'No printer synced yet: start the app, or pass printerId.');
   }
   if (!fs.existsSync(SAMPLE_PDF_PATH)) {
     return errorResponse(res, 500, 'SAMPLE_PDF_MISSING', `Expected a sample PDF at ${SAMPLE_PDF_PATH}.`);
@@ -458,17 +502,39 @@ app.post('/mock/jobs', (req, res) => {
   const id = crypto.randomUUID();
   const job = {
     id,
+    connectId,
+    documentName,
     printerId,
-    printerName,
+    printerName: req.body?.printerName ?? printer?.displayName ?? 'Mock Printer',
     sha256: sha256File(SAMPLE_PDF_PATH),
     createdAt: new Date().toISOString(),
     status: 'pending',
+    attempt: 1,
+    maxAttempts: JOB_MAX_ATTEMPTS,
+    errorCode: null,
+    retryTimer: null,
   };
   jobs.set(id, job);
   console.log(`  created ${id} for ${connectId} (fetch via GET /api/connect/jobs/${id})`);
   publishMercure(connectId, 'job.created', { jobId: id });
-  return res.status(201).json(job);
+  return res.status(201).json(publicJob(job));
 });
+
+// Cancels a job in Leaneo: later status reports get 409 JOB_CANCELLED, no more retries.
+app.post('/mock/jobs/:jobId/cancel', (req, res) => {
+  const job = jobs.get(req.params.jobId);
+  if (!job) {
+    return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
+  }
+  clearTimeout(job.retryTimer);
+  job.status = 'cancelled';
+  return res.json(publicJob(job));
+});
+
+function publicJob(job) {
+  const { retryTimer, ...rest } = job;
+  return rest;
+}
 
 app.post('/mock/devices/:connectId/revoke', (req, res) => {
   const device = devices.get(req.params.connectId);
@@ -518,6 +584,7 @@ app.post('/mock/reset', (req, res) => {
   mercureTokens.clear();
   for (const connectId of [...mercureSubscribers.keys()]) closeMercureStreams(connectId);
   mercureHistory.length = 0;
+  for (const job of jobs.values()) clearTimeout(job.retryTimer);
   jobs.clear();
   printersByDevice.clear();
   pairingCodes.clear();

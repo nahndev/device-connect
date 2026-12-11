@@ -7,6 +7,7 @@ import '../core/auth/windows_device_key.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/network/mercure/mercure_client.dart';
+import '../core/printing/pdf_printer.dart';
 import '../core/network/services/device_service.dart';
 import '../core/storage/credentials_store.dart';
 import '../core/storage/dpapi_data_protector.dart';
@@ -18,6 +19,10 @@ import '../features/diagnostics/data/diagnostics_repository_impl.dart';
 import '../features/diagnostics/domain/diagnostics_repository.dart';
 import '../features/pairing/data/pairing_repository_impl.dart';
 import '../features/pairing/domain/pairing_repository.dart';
+import '../features/print_jobs/data/pdf_downloader.dart';
+import '../features/print_jobs/data/print_jobs_repository_impl.dart';
+import '../features/print_jobs/data/print_jobs_service.dart';
+import '../features/print_jobs/domain/print_jobs_repository.dart';
 import '../features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
 import '../features/printers/data/memory_printer_log.dart';
 import '../features/printers/data/printer_platform.dart';
@@ -42,6 +47,7 @@ class AppDependencies extends StatelessWidget {
     this.deviceKey,
     this.pairingRepository,
     this.connectionRepository,
+    this.printJobsRepository,
     super.key,
   });
 
@@ -53,6 +59,7 @@ class AppDependencies extends StatelessWidget {
   final DeviceKey? deviceKey;
   final PairingRepository? pairingRepository;
   final ConnectionRepository? connectionRepository;
+  final PrintJobsRepository? printJobsRepository;
   final Widget child;
 
   @override
@@ -104,12 +111,27 @@ class AppDependencies extends StatelessWidget {
       ),
       RepositoryProvider<TrayRepository>(create: (_) => trayRepository ?? TrayRepositoryImpl()),
       RepositoryProvider<PrinterLog>(create: (_) => MemoryPrinterLog()),
+      RepositoryProvider<PdfPrinter>(create: (_) => const WindowsPdfPrinter()),
       RepositoryProvider<PrintersRepository>(
         create: (context) =>
             printersRepository ??
             PrintersRepositoryImpl(
               PrintersService(context.read<ApiClient>()),
               const WindowsPrinterPlatform(),
+              context.read<PdfPrinter>(),
+              context.read<PrinterLog>(),
+              context.read<ConnectionRepository>(),
+            ),
+        dispose: (repository) => repository.dispose(),
+      ),
+      RepositoryProvider<PrintJobsRepository>(
+        create: (context) =>
+            printJobsRepository ??
+            PrintJobsRepositoryImpl(
+              PrintJobsService(context.read<ApiClient>()),
+              PdfDownloader(),
+              context.read<PdfPrinter>(),
+              context.read<PrintersRepository>(),
               context.read<PrinterLog>(),
               context.read<ConnectionRepository>(),
             ),
@@ -132,7 +154,9 @@ class AppDependencies extends StatelessWidget {
         BlocProvider(
           create: (context) => PrintersBloc(context.read<PrintersRepository>())..add(const PrintersStarted()),
         ),
-        BlocProvider(create: (_) => PrintJobsBloc()),
+        BlocProvider(
+          create: (context) => PrintJobsBloc(context.read<PrintJobsRepository>())..add(const PrintJobsStarted()),
+        ),
       ],
       child: child,
     ),

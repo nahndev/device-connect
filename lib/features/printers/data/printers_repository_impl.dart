@@ -9,6 +9,7 @@ import '../../../core/errors/error_codes.dart';
 import '../../../core/logging/logger.dart';
 import '../../../core/network/mercure/mercure_contract.dart';
 import '../../../core/network/mercure/mercure_event.dart';
+import '../../../core/printing/pdf_printer.dart';
 import '../../connection/domain/connection_repository.dart';
 import '../../connection/domain/connection_status.dart';
 import '../domain/printer.dart';
@@ -35,6 +36,7 @@ class PrintersRepositoryImpl implements PrintersRepository {
   PrintersRepositoryImpl(
     this._service,
     this._platform,
+    this._pdfPrinter,
     this._log,
     this._connection, {
     Future<List<int>> Function()? loadTestPage,
@@ -48,6 +50,7 @@ class PrintersRepositoryImpl implements PrintersRepository {
 
   final PrintersService _service;
   final PrinterPlatform _platform;
+  final PdfPrinter _pdfPrinter;
   final PrinterLog _log;
   final ConnectionRepository _connection;
   final Future<List<int>> Function() _loadTestPage;
@@ -65,6 +68,9 @@ class PrintersRepositoryImpl implements PrintersRepository {
 
   @override
   Stream<List<Printer>> get printers => _printers.stream;
+
+  @override
+  List<Printer> get current => _known.values.toList();
 
   @override
   Future<void> start() async {
@@ -112,7 +118,7 @@ class PrintersRepositoryImpl implements PrintersRepository {
     try {
       final file = File('${directory.path}${Platform.pathSeparator}test_page.pdf');
       await file.writeAsBytes(await _loadTestPage());
-      await _platform.printPdf(printer.windowsName, file.path);
+      await _pdfPrinter.printPdf(printer.windowsName, file.path);
       _log.add(printerId, PrinterLogEntry(time: _now(), kind: PrinterLogKind.testPage));
     } on AppError catch (error) {
       _log.add(printerId, PrinterLogEntry(time: _now(), kind: PrinterLogKind.testPage, errorCode: error.code));

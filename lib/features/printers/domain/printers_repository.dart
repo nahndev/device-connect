@@ -5,6 +5,9 @@ abstract interface class PrintersRepository {
   /// The list after each change; an `AppError` when Windows printers cannot be read.
   Stream<List<Printer>> get printers;
 
+  /// The last list sent on [printers].
+  List<Printer> get current;
+
   /// Reads the printers, then watches Windows and Leaneo for changes.
   Future<void> start();
 

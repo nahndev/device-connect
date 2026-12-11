@@ -18,8 +18,17 @@ class PrintJob extends Equatable {
   final PrintJobStatus status;
   final DateTime receivedAt;
 
-  /// Set when [status] is [PrintJobStatus.failed].
+  /// Set when [status] is [PrintJobStatus.failed] or [PrintJobStatus.cancelled].
   final String? errorCode;
+
+  PrintJob copyWith({PrintJobStatus? status, String? errorCode}) => PrintJob(
+    id: id,
+    documentName: documentName,
+    printerName: printerName,
+    status: status ?? this.status,
+    receivedAt: receivedAt,
+    errorCode: errorCode,
+  );
 
   @override
   List<Object?> get props => [id, documentName, printerName, status, receivedAt, errorCode];

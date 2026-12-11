@@ -42,6 +42,7 @@ class _JobTile extends StatelessWidget {
       PrintJobStatus.printing => (colors.warning, 'Đang in'),
       PrintJobStatus.printed => (colors.success, 'Đã in'),
       PrintJobStatus.failed => (colors.danger, 'Lỗi'),
+      PrintJobStatus.cancelled => (colors.neutral, 'Đã huỷ'),
     };
     final localizations = MaterialLocalizations.of(context);
     final time = localizations.formatTimeOfDay(TimeOfDay.fromDateTime(job.receivedAt));

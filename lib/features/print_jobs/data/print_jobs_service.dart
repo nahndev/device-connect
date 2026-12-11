@@ -1,3 +1,4 @@
+import '../../../core/errors/error_codes.dart';
 import '../../../core/network/api_client.dart';
 import '../domain/print_job_status.dart';
 
@@ -20,6 +21,11 @@ class PrintJobsService {
   /// `{id, documentName, printerId, printerName, fileUrl, sha256, attempt, maxAttempts}`.
   Future<Map<String, Object?>> jobDetail(String jobId) => _api.get<Map<String, Object?>>('/jobs/$jobId');
 
-  Future<void> reportStatus(String jobId, PrintJobStatus status, {String? errorCode, String? message}) => _api
-      .post<void>('/jobs/$jobId/status', data: {'status': status.name, 'errorCode': ?errorCode, 'message': ?message});
+  /// 409 = the job was cancelled in Leaneo ([ErrorCode.jobCancelled]).
+  Future<void> reportStatus(String jobId, PrintJobStatus status, {String? errorCode, String? message}) =>
+      _api.post<void>(
+        '/jobs/$jobId/status',
+        data: {'status': status.name, 'errorCode': ?errorCode, 'message': ?message},
+        errors: const {409: ErrorCode.jobCancelled},
+      );
 }

@@ -119,25 +119,27 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 7. Nhận và in job (A5, §4.2)
 
-- [ ] `features/print_jobs/domain/print_jobs_repository.dart` và `data/print_jobs_repository_impl.dart`, lần lượt:
+- [x] `features/print_jobs/domain/print_jobs_repository.dart` và `data/print_jobs_repository_impl.dart`, lần lượt:
   1. lấy chi tiết job;
   2. báo `printing`;
   3. kiểm tra máy in tồn tại và đang bật;
   4. tải PDF từ `fileUrl` vào thư mục tạm bằng một `Dio` riêng (link có chữ ký, có thể khác host: không gửi Bearer, không qua `ApiClient`);
   5. kiểm tra SHA-256 (package `crypto`);
-  6. in bằng `WindowsPrinting.printPdf` trong isolate, đổi `WindowsCoreException` sang `AppError` (`printerNotFound`, `printFailed`…);
+  6. in bằng `PdfPrinter` (`lib/core/printing/`, dùng chung với in thử) trong isolate, đổi `WindowsCoreException` sang `AppError` (`printerNotFound`, `printFailed`…);
   7. luôn xoá file tạm;
   8. báo `printed` hoặc `failed` kèm `errorCode`; 409 (job đã bị huỷ) thì dừng, không báo `failed` (thêm `ErrorCode.jobCancelled`).
-- [ ] `PrintJobsBloc`:
+- [x] Hàng đợi trong `PrintJobsRepositoryImpl` (không nằm trong bloc):
   - nghe `job.created`; mỗi lần kết nối lại thì lấy job còn chờ bằng `PrintJobsService.pendingJobIds`;
-  - xử lý tuần tự từng job;
-  - cập nhật danh sách 20 job gần nhất và log của máy in.
-- [ ] Mock:
-  - `/mock/jobs` đẩy event `job.created` qua hub;
+  - xử lý tuần tự từng job, một id chỉ vào hàng đợi một lần khi đang chờ / đang in;
+  - ghi log của máy in; `PrintJobsBloc` hiện 20 job gần nhất (thêm trạng thái *Đã huỷ*).
+- [x] `PrintersRepository.current` để kiểm tra máy in; job bị huỷ hiện `PrintJobStatus.cancelled`.
+- [x] Mock:
+  - `/mock/jobs` đẩy event `job.created` qua hub (mặc định chọn máy in đầu tiên đã sync);
+  - `jobDetail` đủ trường hợp đồng;
   - `GET /api/connect/jobs?status=pending`;
   - tự thử lại khi job lỗi (sau 30 s, rồi 2 phút, tối đa 3 lần; rút ngắn được bằng `MOCK_FAST_RETRY`);
-  - huỷ job.
-- [ ] Test: luồng in (SHA sai, máy in tắt, xoá file tạm khi lỗi), `bloc_test`.
+  - huỷ job (`/mock/jobs/:id/cancel`), sau đó báo trạng thái nhận 409.
+- [x] Test: luồng in (SHA sai, máy in tắt, xoá file tạm khi lỗi), `bloc_test`.
 
 ## 8. Ghép nối qua trình duyệt (OAuth + PKCE, §4.1)
 

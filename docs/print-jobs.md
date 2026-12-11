@@ -16,6 +16,10 @@ The main window shows the 20 most recent jobs.
 
 ## Current state
 
-- Done: `wc_print_pdf` stub (`-1`).
-- Done: `PrintJob` entity, `PrintJobsBloc` (`PrintJobUpdated`, keeps `maxRecentJobs`), `RecentJobsSection`.
-- To do: job repository, download + SHA-256, native printing, status reporting.
+- `PrintJobsRepositoryImpl`: queue fed by `job.created` and by `PrintJobsService.pendingJobIds` after each (re)connection; one job at a time; an id waiting or printing is queued once (a job Leaneo sends again after it finished is printed again).
+- Per job: detail → report `printing` → printer exists (`PrintersRepository.current`, not `notFound`) and is enabled → download into a temp folder → SHA-256 → print → delete the folder (`finally`) → report `printed` or `failed` with `errorCode`.
+- 409 on a status report = cancelled in Leaneo (`ErrorCode.jobCancelled`): stops, shown as *Đã huỷ*, `failed` not reported. A failed detail request is not reported; the job comes back as pending after the next reconnection.
+- `PdfDownloader`: own Dio (signed link, maybe another host, no Bearer), SHA-256 with `crypto` → `downloadFailed` / `checksumMismatch`.
+- Printing through `PdfPrinter` (`lib/core/printing/`), shared with the printers' test page: `WindowsCoreException` → `printerNotFound` / `printFailed`.
+- Each finished job adds a `PrinterLogKind.job` entry to the printer's log; `PrintJobsBloc` shows the `maxRecentJobs` latest.
+- Retries (now, +30 s, +2 min) are Leaneo's: it sends `job.created` again.

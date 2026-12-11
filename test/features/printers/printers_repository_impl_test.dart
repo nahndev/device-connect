@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:device_connect/core/errors/app_error.dart';
 import 'package:device_connect/core/errors/error_codes.dart';
 import 'package:device_connect/core/network/mercure/mercure_event.dart';
+import 'package:device_connect/core/printing/pdf_printer.dart';
 import 'package:device_connect/features/printers/data/memory_printer_log.dart';
 import 'package:device_connect/features/printers/data/printer_platform.dart';
 import 'package:device_connect/features/printers/data/printers_repository_impl.dart';
@@ -16,13 +17,22 @@ import 'package:device_connect/features/printers/domain/printer_status.dart';
 import '../../fake_http_adapter.dart';
 import '../../fakes.dart';
 
+class _FakePdfPrinter implements PdfPrinter {
+  final printed = <({String printerName, String path, bool existed})>[];
+  AppError? error;
+
+  @override
+  Future<void> printPdf(String printerName, String pdfPath) async {
+    printed.add((printerName: printerName, path: pdfPath, existed: File(pdfPath).existsSync()));
+    if (error case final error?) throw error;
+  }
+}
+
 class _FakePlatform implements PrinterPlatform {
   _FakePlatform(this.printers);
 
   List<WindowsPrinter> printers;
   var listCount = 0;
-  final printed = <({String printerName, String path, bool existed})>[];
-  AppError? printError;
   Completer<bool> change = Completer();
 
   @override
@@ -33,12 +43,6 @@ class _FakePlatform implements PrinterPlatform {
 
   @override
   Future<bool> waitForChange(Duration timeout) => change.future;
-
-  @override
-  Future<void> printPdf(String printerName, String pdfPath) async {
-    printed.add((printerName: printerName, path: pdfPath, existed: File(pdfPath).existsSync()));
-    if (printError case final error?) throw error;
-  }
 
   void signalChange() {
     final current = change;
@@ -65,6 +69,7 @@ Future<void> _settle() async {
 
 void main() {
   late _FakePlatform platform;
+  late _FakePdfPrinter pdfPrinter;
   late FakeConnectionRepository connection;
   late MemoryPrinterLog log;
   late List<Map<String, Object?>> syncs;
@@ -74,6 +79,7 @@ void main() {
 
   setUp(() async {
     platform = _FakePlatform([_hp, _label]);
+    pdfPrinter = _FakePdfPrinter();
     connection = FakeConnectionRepository(testCredentials);
     log = MemoryPrinterLog();
     syncs = [];
@@ -85,6 +91,7 @@ void main() {
     repository = PrintersRepositoryImpl(
       PrintersService(fakeApiClient(adapter)),
       platform,
+      pdfPrinter,
       log,
       connection,
       loadTestPage: () async => [37, 80, 68, 70],
@@ -189,16 +196,16 @@ void main() {
       ..add(
         const MercureEvent(id: 'e2', type: 'printer.config_changed', data: '{"command":"testPage","printerId":"p1"}'),
       );
-    await _until(() => platform.printed.isNotEmpty);
+    await _until(() => pdfPrinter.printed.isNotEmpty);
 
     expect(platform.listCount, 2);
-    expect(platform.printed.single.printerName, 'HP LaserJet');
+    expect(pdfPrinter.printed.single.printerName, 'HP LaserJet');
   });
 
   test('prints the test page from a temporary file, deletes it and logs the result', () async {
     await repository.printTestPage('p1');
 
-    final printed = platform.printed.single;
+    final printed = pdfPrinter.printed.single;
     expect(printed.existed, isTrue);
     expect(File(printed.path).existsSync(), isFalse);
     expect(await log.watch('p1').first, [
@@ -207,14 +214,14 @@ void main() {
   });
 
   test('a failed test page is logged, rethrown and its file deleted', () async {
-    platform.printError = const AppError(ErrorCode.printFailed);
+    pdfPrinter.error = const AppError(ErrorCode.printFailed);
 
     await expectLater(
       repository.printTestPage('p1'),
       throwsA(isA<AppError>().having((e) => e.code, 'code', ErrorCode.printFailed)),
     );
 
-    expect(File(platform.printed.single.path).existsSync(), isFalse);
+    expect(File(pdfPrinter.printed.single.path).existsSync(), isFalse);
     expect((await log.watch('p1').first).single.errorCode, ErrorCode.printFailed);
   });
 

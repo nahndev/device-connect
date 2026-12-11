@@ -15,6 +15,7 @@ String errorMessage(String code) => switch (code) {
   ErrorCode.printerDisabled => 'Máy in đang bị tắt trong Leaneo Connect.',
   ErrorCode.downloadFailed => 'Không tải được tài liệu cần in.',
   ErrorCode.checksumMismatch => 'Tài liệu tải về không khớp, đã huỷ in.',
+  ErrorCode.jobCancelled => 'Lệnh in đã bị huỷ trong Leaneo.',
   ErrorCode.printFailed => 'Windows không in được tài liệu.',
   ErrorCode.storageFailed => 'Không lưu được thông tin ghép nối trên máy này.',
   ErrorCode.deviceKeyFailed => 'Không tạo được khoá bảo mật trên máy này.',

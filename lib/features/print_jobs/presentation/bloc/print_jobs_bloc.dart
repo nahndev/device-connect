@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/print_job.dart';
+import '../../domain/print_jobs_repository.dart';
 import '../../print_jobs_constants.dart';
 
 export '../../domain/print_job.dart';
@@ -12,13 +15,28 @@ part 'print_jobs_state.dart';
 
 /// Recent jobs for the main window, newest first.
 class PrintJobsBloc extends Bloc<PrintJobsEvent, PrintJobsState> {
-  PrintJobsBloc() : super(const PrintJobsState()) {
+  PrintJobsBloc(this._repository) : super(const PrintJobsState()) {
+    on<PrintJobsStarted>(_onStarted);
     on<PrintJobUpdated>(_onUpdated);
+  }
+
+  final PrintJobsRepository _repository;
+  StreamSubscription<PrintJob>? _subscription;
+
+  void _onStarted(PrintJobsStarted event, Emitter<PrintJobsState> emit) {
+    _subscription ??= _repository.updates.listen((job) => add(PrintJobUpdated(job)));
+    _repository.start();
   }
 
   void _onUpdated(PrintJobUpdated event, Emitter<PrintJobsState> emit) {
     final jobs = [event.job, ...state.jobs.where((job) => job.id != event.job.id)]
       ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
     emit(PrintJobsState(jobs: jobs.take(maxRecentJobs).toList()));
+  }
+
+  @override
+  Future<void> close() async {
+    await _subscription?.cancel();
+    return super.close();
   }
 }

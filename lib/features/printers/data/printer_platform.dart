@@ -9,14 +9,12 @@ import '../domain/printer_status.dart';
 
 typedef WindowsPrinter = ({String id, String name, PrinterStatus status});
 
-/// Native printer calls, off the UI isolate. Throws [AppError].
+/// Native printer list and change notifications, off the UI isolate. Throws [AppError]. Printing: `PdfPrinter`.
 abstract interface class PrinterPlatform {
   Future<List<WindowsPrinter>> list();
 
   /// True when a printer was added, removed or changed within [timeout].
   Future<bool> waitForChange(Duration timeout);
-
-  Future<void> printPdf(String printerName, String pdfPath);
 }
 
 class WindowsPrinterPlatform implements PrinterPlatform {
@@ -45,18 +43,6 @@ class WindowsPrinterPlatform implements PrinterPlatform {
       return await Isolate.run(() => WindowsPrinters.waitForChange(timeout));
     } on WindowsCoreException catch (error) {
       throw AppError(ErrorCode.printersUnavailable, error);
-    }
-  }
-
-  @override
-  Future<void> printPdf(String printerName, String pdfPath) async {
-    try {
-      await Isolate.run(() => WindowsPrinting.printPdf(printerName, pdfPath));
-    } on WindowsCoreException catch (error) {
-      throw AppError(
-        error.code == WindowsCoreException.printerNotFound ? ErrorCode.printerNotFound : ErrorCode.printFailed,
-        error,
-      );
     }
   }
 }

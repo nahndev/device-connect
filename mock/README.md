@@ -25,9 +25,12 @@ flutter run -d windows --dart-define-from-file=config/local.env
 - `POST /api/connect/pair` — pairing code + device registration (spec §4.1)
 - `POST /api/connect/token` — issues a bearer access token (mock does not
   verify the JWT signature, only that `connectId` is known)
-- `GET /api/connect/jobs/:jobId` — job detail, `fileUrl` points at
-  `GET /files/:jobId.pdf` which always serves `files/sample.pdf`
-- `POST /api/connect/jobs/:jobId/status` — job status updates
+- `GET /api/connect/jobs?status=pending` — ids of the Connect's pending jobs
+- `GET /api/connect/jobs/:jobId` — job detail (`documentName`, `printerId`, `printerName`, `fileUrl`, `sha256`,
+  `attempt`, `maxAttempts`); `fileUrl` points at `GET /files/:jobId.pdf` which always serves `files/sample.pdf`
+- `POST /api/connect/jobs/:jobId/status` — `{status: printing | printed | failed, errorCode?, message?}`; 409
+  `JOB_CANCELLED` once cancelled. `failed` is retried: pending again and `job.created` pushed after 30 s, then
+  2 min, 3 attempts in all (`MOCK_FAST_RETRY=1`: 3 s, 6 s)
 - `POST /api/connect/printers/sync` — printer list sync: last change wins (`displayName` / `enabled` only sent when
   changed on the Connect), `full` marks missing printers `notFound`, returns `{printers: [{id, displayName, enabled}]}`
 - `POST /api/connect/unpair` — the Connect leaves (marks it revoked, closes its Mercure streams)
@@ -58,11 +61,12 @@ Not part of the real API contract — only exist to drive scenarios a real
 Mercure push would normally trigger.
 
 - `GET /mock/state` — dump all in-memory devices, jobs, printers, tokens
-- `POST /mock/jobs` — create a job for a paired device
+- `POST /mock/jobs` — create a job and push `job.created`; without `printerId` it targets the Connect's first
+  synced printer
   ```json
-  { "connectId": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90", "printerId": "printer-1", "printerName": "Mock Printer" }
+  { "connectId": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90", "documentName": "Facture.pdf", "printerId": "…" }
   ```
-  Returns the created job; fetch it via `GET /api/connect/jobs/:id`.
+- `POST /mock/jobs/:jobId/cancel` — cancel a job (status reports then get 409, no more retries)
 - `POST /mock/devices/:connectId/revoke` — simulate the device being unpaired in Leaneo (closes its streams)
 - `POST /mock/printers/:printerId` — Leaneo changes a printer, then pushes `printer.config_changed`
   ```json

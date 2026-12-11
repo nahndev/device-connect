@@ -12,6 +12,8 @@ import 'package:device_connect/features/connection/domain/connection_repository.
 import 'package:device_connect/features/connection/domain/connection_status.dart';
 import 'package:device_connect/features/diagnostics/domain/diagnostics_repository.dart';
 import 'package:device_connect/features/pairing/domain/pairing_repository.dart';
+import 'package:device_connect/features/print_jobs/domain/print_job.dart';
+import 'package:device_connect/features/print_jobs/domain/print_jobs_repository.dart';
 import 'package:device_connect/features/printers/domain/printer.dart';
 import 'package:device_connect/features/printers/domain/printers_repository.dart';
 import 'package:device_connect/features/tray/domain/tray_action.dart';
@@ -54,6 +56,9 @@ class FakePrintersRepository implements PrintersRepository {
 
   @override
   Stream<List<Printer>> get printers => _printers.stream;
+
+  @override
+  List<Printer> get current => list;
 
   @override
   Future<void> start() => refresh();
@@ -198,4 +203,18 @@ class FakeConnectionRepository implements ConnectionRepository {
   Future<void> dispose() async {
     await Future.wait([changesController.close(), eventsController.close(), connectedController.close()]);
   }
+}
+
+class FakePrintJobsRepository implements PrintJobsRepository {
+  final updatesController = StreamController<PrintJob>.broadcast();
+  var isStarted = false;
+
+  @override
+  Stream<PrintJob> get updates => updatesController.stream;
+
+  @override
+  void start() => isStarted = true;
+
+  @override
+  Future<void> dispose() => updatesController.close();
 }

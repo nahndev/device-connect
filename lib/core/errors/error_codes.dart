@@ -14,6 +14,7 @@ abstract final class ErrorCode {
   static const downloadFailed = 'DOWNLOAD_FAILED';
   static const checksumMismatch = 'CHECKSUM_MISMATCH';
   static const printFailed = 'PRINT_FAILED';
+  static const jobCancelled = 'JOB_CANCELLED';
   static const storageFailed = 'STORAGE_FAILED';
   static const deviceKeyFailed = 'DEVICE_KEY_FAILED';
   static const notImplemented = 'NOT_IMPLEMENTED';
