@@ -1,0 +1,380 @@
+// Mock REST API for Leaneo Connect (Windows app) local development.
+// Stands in for the real PHP/Symfony backend. Endpoints match config/local.env.
+// State lives in memory only and resets on restart.
+
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+
+const PORT = process.env.PORT || 8000;
+const TOKEN_TTL_SECONDS = 15 * 60;
+const PAIRING_CODE_TTL_MS = 15 * 60 * 1000;
+const PAIRING_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford Base32, no I L O U
+const PAIRING_CODE_LENGTH = 9;
+const PAIRING_RATE_LIMIT_MAX_ATTEMPTS = 5;
+const PAIRING_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const SAMPLE_PDF_PATH = path.join(__dirname, 'files', 'sample.pdf');
+
+const app = express();
+app.use(express.json());
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
+  next();
+});
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ---------------------------------------------------------------------------
+// In-memory state
+// ---------------------------------------------------------------------------
+
+/** @type {Map<string, {connectId: string, customerName: string, siteName: string, deviceName: string, revoked: boolean, pairedAt: string}>} */
+const devices = new Map();
+
+/** @type {Map<string, {connectId: string, expiresAt: number}>} */
+const tokens = new Map();
+
+/** @type {Map<string, {id: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string}>} */
+const jobs = new Map();
+
+/** @type {Map<string, Array<{id: string, name: string, enabled: boolean, isDefault: boolean}>>} */
+const printersByDevice = new Map();
+
+/** @type {Map<string, {createdAt: number, expiresAt: number, used: boolean, usedAt: number | null}>} */
+const pairingCodes = new Map();
+
+/** @type {Map<string, {count: number, windowStart: number}>} */
+const pairingRateLimits = new Map();
+
+let currentPairingCode = null;
+let nextDeviceSeq = 1;
+let nextJobSeq = 1;
+
+const FIXED_TEST_CODES = {
+  '000000000': { status: 429, error: 'RATE_LIMITED', message: 'Too many attempts from this IP, try again later.' },
+  '111111111': { status: 404, error: 'INVALID_PAIRING_CODE', message: 'Pairing code not found.' },
+  '222222222': { status: 410, error: 'PAIRING_CODE_EXPIRED', message: 'This pairing code has expired.' },
+  '333333333': { status: 409, error: 'PAIRING_CODE_ALREADY_USED', message: 'This pairing code was already used.' },
+};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function errorResponse(res, status, error, message) {
+  return res.status(status).json({ error, message });
+}
+
+function normalizePairingCode(raw) {
+  return String(raw ?? '').toUpperCase().replace(/-/g, '');
+}
+
+function formatPairingCode(code) {
+  return (code.match(/.{1,3}/g) ?? [code]).join('-');
+}
+
+function generatePairingCode() {
+  let code;
+  do {
+    code = Array.from(
+      { length: PAIRING_CODE_LENGTH },
+      () => PAIRING_CODE_ALPHABET[crypto.randomInt(PAIRING_CODE_ALPHABET.length)],
+    ).join('');
+  } while (pairingCodes.has(code));
+
+  const now = Date.now();
+  pairingCodes.set(code, { createdAt: now, expiresAt: now + PAIRING_CODE_TTL_MS, used: false, usedAt: null });
+  currentPairingCode = code;
+  return describePairingCode(code);
+}
+
+function describePairingCode(code) {
+  const entry = pairingCodes.get(code);
+  if (!entry) return null;
+  return {
+    code,
+    formatted: formatPairingCode(code),
+    createdAt: new Date(entry.createdAt).toISOString(),
+    expiresAt: new Date(entry.expiresAt).toISOString(),
+    used: entry.used,
+  };
+}
+
+function checkPairingRateLimit(ip) {
+  const now = Date.now();
+  const entry = pairingRateLimits.get(ip);
+  if (!entry || now - entry.windowStart > PAIRING_RATE_LIMIT_WINDOW_MS) {
+    pairingRateLimits.set(ip, { count: 0, windowStart: now });
+    return true;
+  }
+  return entry.count < PAIRING_RATE_LIMIT_MAX_ATTEMPTS;
+}
+
+function recordPairingFailure(ip) {
+  const entry = pairingRateLimits.get(ip);
+  if (entry) entry.count += 1;
+}
+
+function sha256File(filePath) {
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+function requireBearerToken(req, res, next) {
+  const header = req.get('authorization') ?? '';
+  const [scheme, value] = header.split(' ');
+  if (scheme !== 'Bearer' || !value) {
+    return errorResponse(res, 401, 'UNAUTHORIZED', 'Missing bearer token.');
+  }
+  const entry = tokens.get(value);
+  if (!entry) {
+    return errorResponse(res, 401, 'INVALID_TOKEN', 'Token unknown or expired.');
+  }
+  if (entry.expiresAt < Date.now()) {
+    tokens.delete(value);
+    return errorResponse(res, 401, 'TOKEN_EXPIRED', 'Token expired, request a new one.');
+  }
+  const device = devices.get(entry.connectId);
+  if (!device || device.revoked) {
+    return errorResponse(res, 401, 'DEVICE_REVOKED', 'Device has been unpaired.');
+  }
+  req.connectId = entry.connectId;
+  next();
+}
+
+// ---------------------------------------------------------------------------
+// Pairing codes — shown on the dashboard (public/index.html) so a developer
+// can type one into the app's PairingPage, same as an admin would in Leaneo.
+// ---------------------------------------------------------------------------
+
+app.get('/mock/pairing-codes/current', (req, res) => {
+  if (!currentPairingCode) return res.json({ code: null });
+  const info = describePairingCode(currentPairingCode);
+  if (!info || info.used || new Date(info.expiresAt).getTime() < Date.now()) {
+    return res.json({ code: null });
+  }
+  return res.json(info);
+});
+
+app.post('/mock/pairing-codes', (req, res) => {
+  res.status(201).json(generatePairingCode());
+});
+
+// ---------------------------------------------------------------------------
+// Diagnostics: ConnectionCheckButton sends HEAD to API_BASE_URL (spec A6).
+// Static middleware above already answers GET/HEAD / with the dashboard page,
+// which is enough: "any HTTP response = reachable" (docs/diagnostics.md).
+// ---------------------------------------------------------------------------
+
+app.get('/api/status', (req, res) => {
+  res.json({ name: 'leaneo-connect-mock-server', status: 'ok', devices: devices.size, jobs: jobs.size });
+});
+
+// ---------------------------------------------------------------------------
+// ENDPOINT_PAIR — /api/connect/pair (spec §4.1, stage 1 + 2 combined for the
+// code-based flow: validates the pairing code and registers the device).
+// ---------------------------------------------------------------------------
+
+app.post('/api/connect/pair', (req, res) => {
+  const { code, publicKey, device } = req.body ?? {};
+  const normalized = normalizePairingCode(code);
+  const ip = req.ip;
+
+  if (!normalized || normalized.length !== PAIRING_CODE_LENGTH) {
+    return errorResponse(res, 400, 'INVALID_PAIRING_CODE', `Pairing code must be ${PAIRING_CODE_LENGTH} characters.`);
+  }
+
+  // Fixed test codes let the UI exercise every error path without regenerating one.
+  const fixed = FIXED_TEST_CODES[normalized];
+  if (fixed) {
+    return errorResponse(res, fixed.status, fixed.error, fixed.message);
+  }
+
+  if (!checkPairingRateLimit(ip)) {
+    return errorResponse(res, 429, 'RATE_LIMITED', 'Too many attempts from this IP, try again later.');
+  }
+
+  const entry = pairingCodes.get(normalized);
+  if (!entry) {
+    recordPairingFailure(ip);
+    return errorResponse(res, 404, 'INVALID_PAIRING_CODE', 'Pairing code not found.');
+  }
+  if (entry.used) {
+    recordPairingFailure(ip);
+    return errorResponse(res, 409, 'PAIRING_CODE_ALREADY_USED', 'This pairing code was already used.');
+  }
+  if (entry.expiresAt < Date.now()) {
+    recordPairingFailure(ip);
+    return errorResponse(res, 410, 'PAIRING_CODE_EXPIRED', 'This pairing code has expired.');
+  }
+
+  entry.used = true;
+  entry.usedAt = Date.now();
+
+  const connectId = `conn_${String(nextDeviceSeq++).padStart(6, '0')}`;
+  const record = {
+    connectId,
+    customerName: 'Leaneo Demo Khach Hang',
+    siteName: 'Chi nhanh Ha Noi',
+    deviceName: device?.name ?? 'Unknown device',
+    publicKey: publicKey ?? null,
+    revoked: false,
+    pairedAt: new Date().toISOString(),
+  };
+  devices.set(connectId, record);
+  printersByDevice.set(connectId, []);
+
+  return res.status(201).json({
+    connectId: record.connectId,
+    customerName: record.customerName,
+    siteName: record.siteName,
+    pairedAt: record.pairedAt,
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ENDPOINT_TOKEN — /api/connect/token (private_key_jwt, spec §4.1).
+// The mock does not verify the JWT signature, only that connectId is known.
+// ---------------------------------------------------------------------------
+
+app.post('/api/connect/token', (req, res) => {
+  const { connectId } = req.body ?? {};
+  const device = devices.get(connectId);
+  if (!device) {
+    return errorResponse(res, 401, 'INVALID_CLIENT', 'Unknown connectId.');
+  }
+  if (device.revoked) {
+    return errorResponse(res, 401, 'DEVICE_REVOKED', 'Device has been unpaired.');
+  }
+
+  const accessToken = `mock_at_${crypto.randomBytes(16).toString('hex')}`;
+  tokens.set(accessToken, { connectId, expiresAt: Date.now() + TOKEN_TTL_SECONDS * 1000 });
+
+  return res.json({ access_token: accessToken, token_type: 'Bearer', expires_in: TOKEN_TTL_SECONDS });
+});
+
+// ---------------------------------------------------------------------------
+// ENDPOINT_JOB_DETAIL — /api/connect/jobs/:jobId (spec §4.2).
+// ---------------------------------------------------------------------------
+
+app.get('/api/connect/jobs/:jobId', requireBearerToken, (req, res) => {
+  const job = jobs.get(req.params.jobId);
+  if (!job) {
+    return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
+  }
+  return res.json({
+    id: job.id,
+    printerId: job.printerId,
+    printerName: job.printerName,
+    fileUrl: `http://localhost:${PORT}/files/${job.id}.pdf`,
+    sha256: job.sha256,
+    createdAt: job.createdAt,
+    status: job.status,
+  });
+});
+
+app.get('/files/:jobId.pdf', (req, res) => {
+  if (!fs.existsSync(SAMPLE_PDF_PATH)) {
+    return res.status(404).send('Sample PDF missing.');
+  }
+  res.type('application/pdf').sendFile(SAMPLE_PDF_PATH);
+});
+
+// ---------------------------------------------------------------------------
+// ENDPOINT_JOB_STATUS — /api/connect/jobs/:jobId/status (spec §4.2).
+// ---------------------------------------------------------------------------
+
+const VALID_STATUSES = new Set(['printing', 'printed', 'failed', 'cancelled']);
+
+app.post('/api/connect/jobs/:jobId/status', requireBearerToken, (req, res) => {
+  const job = jobs.get(req.params.jobId);
+  if (!job) {
+    return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
+  }
+  const { status, reason } = req.body ?? {};
+  if (!VALID_STATUSES.has(status)) {
+    return errorResponse(res, 400, 'INVALID_STATUS', `status must be one of ${[...VALID_STATUSES].join(', ')}.`);
+  }
+  job.status = status;
+  job.reason = reason ?? null;
+  console.log(`  job ${job.id} -> ${status}${reason ? ` (${reason})` : ''}`);
+  return res.status(204).send();
+});
+
+// ---------------------------------------------------------------------------
+// ENDPOINT_PRINTERS_SYNC — /api/connect/printers/sync (spec §4.2).
+// ---------------------------------------------------------------------------
+
+app.post('/api/connect/printers/sync', requireBearerToken, (req, res) => {
+  const { printers } = req.body ?? {};
+  if (!Array.isArray(printers)) {
+    return errorResponse(res, 400, 'INVALID_BODY', 'printers must be an array.');
+  }
+  printersByDevice.set(req.connectId, printers);
+  return res.json({ ok: true, receivedAt: new Date().toISOString(), count: printers.length });
+});
+
+// ---------------------------------------------------------------------------
+// /mock/* — dev-only helpers, not part of the real API contract.
+// Use these to drive scenarios the real Mercure push would normally trigger.
+// ---------------------------------------------------------------------------
+
+app.get('/mock/state', (req, res) => {
+  res.json({
+    devices: [...devices.values()],
+    jobs: [...jobs.values()],
+    printersByDevice: Object.fromEntries(printersByDevice),
+    activeTokens: tokens.size,
+    currentPairingCode: currentPairingCode ? describePairingCode(currentPairingCode) : null,
+  });
+});
+
+app.post('/mock/jobs', (req, res) => {
+  const { connectId, printerId = 'printer-1', printerName = 'Mock Printer' } = req.body ?? {};
+  if (!devices.has(connectId)) {
+    return errorResponse(res, 404, 'DEVICE_NOT_FOUND', 'Pair a device first, then pass its connectId.');
+  }
+  if (!fs.existsSync(SAMPLE_PDF_PATH)) {
+    return errorResponse(res, 500, 'SAMPLE_PDF_MISSING', `Expected a sample PDF at ${SAMPLE_PDF_PATH}.`);
+  }
+  const id = `job_${String(nextJobSeq++).padStart(6, '0')}`;
+  const job = {
+    id,
+    printerId,
+    printerName,
+    sha256: sha256File(SAMPLE_PDF_PATH),
+    createdAt: new Date().toISOString(),
+    status: 'pending',
+  };
+  jobs.set(id, job);
+  console.log(`  created ${id} for ${connectId} (fetch via GET /api/connect/jobs/${id})`);
+  return res.status(201).json(job);
+});
+
+app.post('/mock/devices/:connectId/revoke', (req, res) => {
+  const device = devices.get(req.params.connectId);
+  if (!device) {
+    return errorResponse(res, 404, 'DEVICE_NOT_FOUND', 'No such device.');
+  }
+  device.revoked = true;
+  return res.json({ ok: true, connectId: device.connectId, revoked: true });
+});
+
+app.post('/mock/reset', (req, res) => {
+  devices.clear();
+  tokens.clear();
+  jobs.clear();
+  printersByDevice.clear();
+  pairingCodes.clear();
+  pairingRateLimits.clear();
+  currentPairingCode = null;
+  nextDeviceSeq = 1;
+  nextJobSeq = 1;
+  return res.json({ ok: true });
+});
+
+generatePairingCode();
+
+app.listen(PORT, () => {
+  console.log(`Leaneo Connect mock server listening on http://localhost:${PORT}`);
+  console.log(`Dashboard: http://localhost:${PORT}/  Pairing code: ${formatPairingCode(currentPairingCode)}`);
+});

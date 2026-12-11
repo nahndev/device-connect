@@ -1,0 +1,14 @@
+{
+  "name": "leaneo-connect-mock-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local mock REST API for the Leaneo Connect Windows app (not the real Symfony backend).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

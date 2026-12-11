@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Leaneo Connect — Mock server</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1b1f24;
+    --muted: #5b6472;
+    --border: #e1e4e8;
+    --accent: #2563eb;
+    --ok: #16794f;
+    --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --text: #e7e9ec;
+      --muted: #9aa3af;
+      --border: #2a2f3a;
+      --accent: #5b9bff;
+      --ok: #3ddc97;
+      --warn: #f2b84b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 60px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0; color: var(--muted); font-size: 14px; }
+  section.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  section.card h2 { font-size: 15px; margin: 0 0 14px; }
+  .code-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+  .code-value {
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 30px;
+    letter-spacing: 2px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .code-meta { font-size: 13px; color: var(--muted); flex: 1 1 200px; }
+  button {
+    font: inherit;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:active { opacity: 0.85; }
+  ol, ul { margin: 0; padding-left: 20px; line-height: 1.7; font-size: 14px; }
+  code {
+    background: rgba(127, 127, 127, 0.15);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.92em;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    color: #fff;
+  }
+  .pill.get { background: #2563eb; }
+  .pill.post { background: #16794f; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); font-style: italic; }
+  .status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .status-row h2 { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Leaneo Connect — Mock server</h1>
+    <p class="sub">Giả lập API Leaneo (<code>API_BASE_URL=http://localhost:8000</code>) để chạy app ở local. Không phải backend thật.</p>
+  </div>
+
+  <section class="card">
+    <h2>Mã ghép nối hiện tại</h2>
+    <div class="code-box">
+      <div class="code-value" id="code-value">—</div>
+      <div class="code-meta" id="code-meta">Đang tải…</div>
+      <button id="btn-new-code">Tạo mã mới</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Hướng dẫn sử dụng</h2>
+    <ol>
+      <li>Trong thư mục <code>mock/</code>: <code>npm install</code> rồi <code>npm start</code> (cổng 8000).</li>
+      <li><code>config/local.env</code> đã trỏ sẵn tới server này, chạy app bằng <code>flutter run -d windows --dart-define-from-file=config/local.env</code>.</li>
+      <li>Ở màn hình ghép nối, nhập <b>mã ghép nối</b> hiển thị phía trên (hiệu lực 15 phút, dùng một lần).</li>
+      <li>Muốn mã khác, bấm <b>Tạo mã mới</b> — mã cũ hết hiệu lực ngay.</li>
+      <li>Để test các màn hình lỗi, nhập một trong các mã cố định bên dưới thay vì mã thật.</li>
+      <li>Chưa có Mercure thật nên job không tự đẩy xuống — dùng <code>POST /mock/jobs</code> (body <code>{ "connectId": "..." }</code>) để tạo job giả, sau đó gọi <code>GET /api/connect/jobs/:jobId</code> bằng token đã lấy.</li>
+      <li>Xem toàn bộ state hiện có tại <a href="/mock/state">/mock/state</a>. Xoá sạch bằng <code>POST /mock/reset</code>.</li>
+    </ol>
+    <h2 style="margin-top:16px">Mã test lỗi cố định</h2>
+    <table>
+      <tr><th>Mã</th><th>Kết quả</th></tr>
+      <tr><td><code>000000000</code></td><td>429 — vượt giới hạn thử (RATE_LIMITED)</td></tr>
+      <tr><td><code>111111111</code></td><td>404 — mã không tồn tại (INVALID_PAIRING_CODE)</td></tr>
+      <tr><td><code>222222222</code></td><td>410 — mã đã hết hạn (PAIRING_CODE_EXPIRED)</td></tr>
+      <tr><td><code>333333333</code></td><td>409 — mã đã được dùng (PAIRING_CODE_ALREADY_USED)</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Danh sách endpoint</h2>
+    <table>
+      <tr><th>Method</th><th>Path</th><th>Mô tả</th><th>Auth</th></tr>
+      <tr><td><span class="pill get">GET</span></td><td><code>/</code></td><td>Trang này (diagnostics check dùng HEAD vào đây)</td><td>—</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/pair</code></td><td>Ghép nối bằng mã + đăng ký thiết bị → trả <code>connectId</code></td><td>—</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/token</code></td><td>Đổi <code>connectId</code> lấy access token 15 phút</td><td>—</td></tr>
+      <tr><td><span class="pill get">GET</span></td><td><code>/api/connect/jobs/:jobId</code></td><td>Chi tiết job: máy in, link PDF, SHA-256</td><td>Bearer</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/jobs/:jobId/status</code></td><td>Báo kết quả in (printed/failed/cancelled)</td><td>Bearer</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/printers/sync</code></td><td>Đồng bộ danh sách máy in</td><td>Bearer</td></tr>
+      <tr><td><span class="pill get">GET</span></td><td><code>/files/:jobId.pdf</code></td><td>File PDF mẫu cho job đó</td><td>—</td></tr>
+      <tr><td colspan="4" class="muted" style="padding-top:12px">Tiện ích riêng của mock (không thuộc API thật)</td></tr>
+      <tr><td><span class="pill get">GET</span></td><td><code>/mock/pairing-codes/current</code></td><td>Mã ghép nối đang hiệu lực</td><td>—</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/mock/pairing-codes</code></td><td>Tạo mã ghép nối mới</td><td>—</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/mock/jobs</code></td><td>Tạo job giả cho một <code>connectId</code> đã ghép nối</td><td>—</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/mock/devices/:connectId/revoke</code></td><td>Giả lập huỷ ghép nối thiết bị</td><td>—</td></tr>
+      <tr><td><span class="pill get">GET</span></td><td><code>/mock/state</code></td><td>Xem toàn bộ state trong RAM</td><td>—</td></tr>
+      <tr><td><span class="pill post">POST</span></td><td><code>/mock/reset</code></td><td>Xoá sạch state (devices, jobs, mã)</td><td>—</td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <div class="status-row">
+      <h2>Trạng thái hiện tại</h2>
+      <button class="secondary" id="btn-refresh">Làm mới</button>
+    </div>
+    <p class="muted" style="margin:0 0 10px">Thiết bị đã ghép nối</p>
+    <table id="devices-table">
+      <tr><th>connectId</th><th>Tên máy</th><th>Khách hàng / site</th><th>Trạng thái</th></tr>
+    </table>
+    <p class="muted" style="margin:16px 0 10px">Job gần đây</p>
+    <table id="jobs-table">
+      <tr><th>id</th><th>Máy in</th><th>Trạng thái</th><th>Tạo lúc</th></tr>
+    </table>
+  </section>
+</main>
+
+<script>
+  const codeValueEl = document.getElementById('code-value');
+  const codeMetaEl = document.getElementById('code-meta');
+  let expiresAtMs = null;
+  let countdownTimer = null;
+
+  function formatCountdown(ms) {
+    if (ms <= 0) return 'đã hết hạn';
+    const totalSeconds = Math.floor(ms / 1000);
+    const mm = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+    const ss = String(totalSeconds % 60).padStart(2, '0');
+    return `còn hiệu lực ${mm}:${ss}`;
+  }
+
+  function tickCountdown() {
+    if (!expiresAtMs) return;
+    const remaining = expiresAtMs - Date.now();
+    codeMetaEl.textContent = formatCountdown(remaining);
+    if (remaining <= 0) {
+      clearInterval(countdownTimer);
+      loadCurrentCode();
+    }
+  }
+
+  async function loadCurrentCode() {
+    const res = await fetch('/mock/pairing-codes/current');
+    const data = await res.json();
+    if (countdownTimer) clearInterval(countdownTimer);
+    if (!data.code) {
+      codeValueEl.textContent = '—';
+      codeMetaEl.textContent = 'Chưa có mã, bấm "Tạo mã mới".';
+      expiresAtMs = null;
+      return;
+    }
+    codeValueEl.textContent = data.formatted;
+    expiresAtMs = new Date(data.expiresAt).getTime();
+    tickCountdown();
+    countdownTimer = setInterval(tickCountdown, 1000);
+  }
+
+  async function createNewCode() {
+    const res = await fetch('/mock/pairing-codes', { method: 'POST' });
+    const data = await res.json();
+    codeValueEl.textContent = data.formatted;
+    expiresAtMs = new Date(data.expiresAt).getTime();
+    if (countdownTimer) clearInterval(countdownTimer);
+    tickCountdown();
+    countdownTimer = setInterval(tickCountdown, 1000);
+    loadState();
+  }
+
+  function row(cells) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = cells.map((c) => `<td>${c}</td>`).join('');
+    return tr;
+  }
+
+  async function loadState() {
+    const res = await fetch('/mock/state');
+    const data = await res.json();
+
+    const devicesTable = document.getElementById('devices-table');
+    devicesTable.querySelectorAll('tr:not(:first-child)').forEach((tr) => tr.remove());
+    if (data.devices.length === 0) {
+      devicesTable.appendChild(row(['<span class="empty">chưa có thiết bị nào</span>', '', '', '']));
+    } else {
+      data.devices.forEach((d) => {
+        devicesTable.appendChild(
+          row([d.connectId, d.deviceName, `${d.customerName} / ${d.siteName}`, d.revoked ? '🔴 đã huỷ' : '🟢 đang hoạt động']),
+        );
+      });
+    }
+
+    const jobsTable = document.getElementById('jobs-table');
+    jobsTable.querySelectorAll('tr:not(:first-child)').forEach((tr) => tr.remove());
+    if (data.jobs.length === 0) {
+      jobsTable.appendChild(row(['<span class="empty">chưa có job nào</span>', '', '', '']));
+    } else {
+      data.jobs.forEach((j) => {
+        jobsTable.appendChild(row([j.id, j.printerName, j.status, new Date(j.createdAt).toLocaleTimeString('vi-VN')]));
+      });
+    }
+  }
+
+  document.getElementById('btn-new-code').addEventListener('click', createNewCode);
+  document.getElementById('btn-refresh').addEventListener('click', loadState);
+
+  loadCurrentCode();
+  loadState();
+  setInterval(loadState, 5000);
+</script>
+</body>
+</html>
