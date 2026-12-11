@@ -1,10 +1,19 @@
-/// Error codes shown to the user (spec §4.3 `ERROR_CODES`, A6 diagnostics).
+/// Error codes shown to the user (spec §4.3, A6 diagnostics).
 abstract final class ErrorCode {
   static const noNetwork = 'NO_NETWORK';
   static const proxyBlocked = 'PROXY_BLOCKED';
   static const invalidServerUrl = 'INVALID_SERVER_URL';
+  static const serverError = 'SERVER_ERROR';
   static const invalidPairingCode = 'INVALID_PAIRING_CODE';
+  static const pairingRateLimited = 'PAIRING_RATE_LIMITED';
   static const deviceRevoked = 'DEVICE_REVOKED';
   static const printersUnavailable = 'PRINTERS_UNAVAILABLE';
+  static const printerNotFound = 'PRINTER_NOT_FOUND';
+  static const printerDisabled = 'PRINTER_DISABLED';
+  static const downloadFailed = 'DOWNLOAD_FAILED';
+  static const checksumMismatch = 'CHECKSUM_MISMATCH';
+  static const printFailed = 'PRINT_FAILED';
+  static const storageFailed = 'STORAGE_FAILED';
+  static const notImplemented = 'NOT_IMPLEMENTED';
   static const unknown = 'UNKNOWN';
 }

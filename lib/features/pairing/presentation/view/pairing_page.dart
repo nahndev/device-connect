@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../shared/errors/error_messages.dart';
+import '../../pairing_constants.dart';
 import '../bloc/pairing_bloc.dart';
 import 'pairing_code_formatter.dart';
 
@@ -11,8 +11,7 @@ class PairingPage extends StatelessWidget {
   const PairingPage({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      BlocProvider(create: (context) => PairingBloc(context.read<AppConfig>()), child: const _PairingView());
+  Widget build(BuildContext context) => BlocProvider(create: (_) => PairingBloc(), child: const _PairingView());
 }
 
 class _PairingView extends StatefulWidget {
@@ -36,9 +35,7 @@ class _PairingViewState extends State<_PairingView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final config = context.read<AppConfig>();
-    final groupSize = config.pairingCodeGroupSize;
-    final hint = List.filled(config.pairingCodeLength ~/ groupSize, 'X' * groupSize).join('-');
+    final hint = List.filled(pairingCodeLength ~/ pairingCodeGroupSize, 'X' * pairingCodeGroupSize).join('-');
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -69,7 +66,9 @@ class _PairingViewState extends State<_PairingView> {
                       autofocus: true,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleLarge,
-                      inputFormatters: [PairingCodeFormatter(length: config.pairingCodeLength, groupSize: groupSize)],
+                      inputFormatters: [
+                        PairingCodeFormatter(length: pairingCodeLength, groupSize: pairingCodeGroupSize),
+                      ],
                       decoration: InputDecoration(
                         labelText: 'Mã ghép nối',
                         hintText: hint,

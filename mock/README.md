@@ -54,7 +54,7 @@ Mercure push would normally trigger.
 - `GET /mock/state` — dump all in-memory devices, jobs, printers, tokens
 - `POST /mock/jobs` — create a job for a paired device
   ```json
-  { "connectId": "conn_000001", "printerId": "printer-1", "printerName": "Mock Printer" }
+  { "connectId": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90", "printerId": "printer-1", "printerName": "Mock Printer" }
   ```
   Returns the created job; fetch it via `GET /api/connect/jobs/:id`.
 - `POST /mock/devices/:connectId/revoke` — simulate the device being unpaired

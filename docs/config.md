@@ -1,20 +1,28 @@
 # Config
 
-`config/<env>.env` (spec §4.3), read by `AppConfig` (`lib/core/config/app_config.dart`). No secrets.
+`config/<env>.env` (spec §4.3), read by `AppConfig` (`lib/core/config/app_config.dart`). Only what differs between environments; no secrets.
 
-| Env | Host |
+| Key | Meaning | Production |
+| --- | --- | --- |
+| `ENV` | Environment name | `production` |
+| `SERVER_API_URL` | Root of the Connect API, prefix included | `https://www.leaneo.com/api/connect` |
+| `SERVER_CONNECT_PAGE_URL` | Web page for browser pairing | `https://www.leaneo.com/settings/printing/connect` |
+| `MERCURE_HUB_URL` | Mercure hub | `https://mercure.leaneo.com/.well-known/mercure` |
+| `OAUTH_CLIENT_ID` | Client id Leaneo registered for browser pairing | `leaneo-connect` |
+
+Hosts: `local` → `http://localhost:8000` (Mercure `:51338`), `staging` → `https://preproddev.leaneo.com` (Mercure `mercure.preprod.leaneo.com`).
+
+A new backend can mount the API under any prefix: only `SERVER_API_URL` changes, the paths after it stay.
+
+## API contract (in code)
+
+Same in every environment, shared with Leaneo and `mock/`. A change needs a new build anyway, since config is compiled in.
+
+| What | Where |
 | --- | --- |
-| `local` | `http://localhost:8000`, Mercure `http://localhost:51338` |
-| `staging` | `https://preproddev.leaneo.com` |
-| `production` | `https://www.leaneo.com` |
+| REST calls after `SERVER_API_URL`, one service per group | `DeviceService` (`/pair`, `/token`, `/unpair`, `lib/core/network/services/`), `PrintJobsService` (`/jobs...`, `features/print_jobs/data/`), `PrintersService` (`/printers/sync`, `features/printers/data/`) |
+| Mercure topic, event names | `MercureContract` (`lib/core/network/mercure/mercure_contract.dart`) |
+| Data version, timeout, error mapping | `ApiClient` (`lib/core/network/api_client.dart`) |
+| Pairing code format, deep link, OAuth scope | `lib/features/pairing/pairing_constants.dart` |
 
-| Group | Keys |
-| --- | --- |
-| Servers | `WEB_BASE_URL`, `API_BASE_URL`, `MERCURE_HUB_URL` |
-| Endpoints | `ENDPOINT_PAIR`, `ENDPOINT_CONNECT_PAGE`, `ENDPOINT_TOKEN`, `ENDPOINT_JOB_DETAIL`, `ENDPOINT_JOB_STATUS`, `ENDPOINT_PRINTERS_SYNC` |
-| Mercure | `MERCURE_TOPIC_FORMAT`, `MERCURE_EVENT_NEW_JOB`, `MERCURE_EVENT_CONFIG_CHANGED` |
-| Codes | `PAIRING_CODE_LENGTH`, `PAIRING_CODE_ALPHABET`, `PAIRING_CODE_GROUP_SIZE`, `API_DATA_VERSION` |
-| App | `DEEP_LINK_SCHEME`, `DEEP_LINK_CALLBACK_PATH`, `OAUTH_CLIENT_ID`, `OAUTH_SCOPE`, `CONNECT_TIMEOUT_SECONDS`, `RECONNECT_MAX_DELAY_SECONDS` |
-
-- Endpoint paths and Mercure event names are placeholders until the backend contract is fixed.
-- New key: add it to every `config/*.env`, `AppConfig` and `test/helpers.dart`.
+- New environment-dependent key: add it to every `config/*.env`, `AppConfig` and `test/helpers.dart`.

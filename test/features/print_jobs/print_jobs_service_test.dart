@@ -1,0 +1,41 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:device_connect/features/print_jobs/data/print_jobs_service.dart';
+import 'package:device_connect/features/print_jobs/domain/print_job_status.dart';
+
+import '../../fake_http_adapter.dart';
+
+const _jobId = '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90';
+
+void main() {
+  test('lists pending job ids', () async {
+    final adapter = FakeHttpAdapter(
+      (_) => jsonBody({
+        'jobs': [
+          {'id': _jobId},
+        ],
+      }),
+    );
+
+    expect(await PrintJobsService(fakeApiClient(adapter)).pendingJobIds(), [_jobId]);
+    expect(adapter.requests.single.uri.toString(), 'https://leaneo.test/api/connect/jobs?status=pending');
+  });
+
+  test('fetches a job', () async {
+    final adapter = FakeHttpAdapter((_) => jsonBody({'id': _jobId}));
+
+    expect(await PrintJobsService(fakeApiClient(adapter)).jobDetail(_jobId), {'id': _jobId});
+    expect(adapter.requests.single.path, '/jobs/$_jobId');
+  });
+
+  test('reports a status, sending only the given details', () async {
+    final adapter = FakeHttpAdapter((_) => jsonBody(null, 204));
+    final service = PrintJobsService(fakeApiClient(adapter));
+
+    await service.reportStatus(_jobId, PrintJobStatus.printed);
+    await service.reportStatus(_jobId, PrintJobStatus.failed, errorCode: 'PRINT_FAILED');
+
+    expect(adapter.requests.first.path, '/jobs/$_jobId/status');
+    expect(adapter.requests.first.data, {'status': 'printed'});
+    expect(adapter.requests.last.data, {'status': 'failed', 'errorCode': 'PRINT_FAILED'});
+  });
+}

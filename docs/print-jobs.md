@@ -4,10 +4,10 @@
 
 ## Flow
 
-1. Mercure `MERCURE_EVENT_NEW_JOB` carries the job id.
-2. Fetch `ENDPOINT_JOB_DETAIL` (`{jobId}`): printer, signed PDF link, SHA-256.
+1. Mercure `job.created` carries the job id.
+2. Fetch `PrintJobsService.jobDetail`: printer, signed PDF link, SHA-256.
 3. Download to a temp file, check SHA-256, print with `wc_print_pdf`, delete the file.
-4. Report to `ENDPOINT_JOB_STATUS`: *Printed* or failed with a cause.
+4. Report with `PrintJobsService.reportStatus`: *Printed* or failed with a cause.
 5. On reconnect, fetch every pending job.
 
 Server statuses: Pending → Printing → Printed / Failed (3 tries: now, +30 s, +2 min) / Cancelled. *Printed* = accepted by the spooler.

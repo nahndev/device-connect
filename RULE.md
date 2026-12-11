@@ -24,7 +24,7 @@
 
 - Feature-first: `lib/features/<feature>/{data,domain,presentation/{bloc,view}}`.
   - `domain/`: entities and repository contracts, pure Dart (no Flutter, dio or FFI imports).
-  - `data/`: repository implementations, API calls (dio), Mercure, native calls (`windows_core`).
+  - `data/`: repository implementations, API services (`ApiClient`), Mercure, native calls (`windows_core`).
   - `presentation/`: blocs and widgets; depends on `domain/` only.
 - A feature MAY import another feature's `domain/` and blocs; it MUST NOT import another feature's `data/` or `view/` internals.
 - Code used by ≥ 2 features goes to `lib/core/` (non-UI) or `lib/shared/` (widgets); otherwise it stays in its feature.
@@ -35,7 +35,8 @@
 - SHOULD use a constant for:
   - a value whose meaning it cannot show by itself (e.g. `maxRecentJobs = 20`)
   - a fixed set of values, such as statuses (use an `enum`)
-- MUST put server-dependent values (URLs, endpoints, topics, event names, code format) in `config/*.env`, read through `AppConfig`; never hard-code them (spec §4.3)
+- MUST put only values that differ between environments (`SERVER_API_URL`, `SERVER_CONNECT_PAGE_URL`, `MERCURE_HUB_URL`, `OAUTH_CLIENT_ID`) in `config/*.env`, read through `AppConfig` (spec §4.3)
+- MUST call the REST API only through a service per API group (`DeviceService` in `lib/core/network/services/`, `PrintJobsService`, `PrintersService` in their feature's `data/`), built on `ApiClient` (`lib/core/network/api_client.dart`: base URL, headers, error mapping, JSON body; never use `Dio` directly), owning its paths and endpoint-specific errors; Mercure topic and events from `MercureContract`, pairing code format from `pairing_constants.dart`; keep `mock/` in sync
 - MUST put feature-specific constants in `<feature>_constants.dart`
 
 - MUST NOT use a constant for a normal descriptive string (label, description, ...), even when it is repeated
@@ -49,7 +50,7 @@
 ## Error rules
 
 - MUST throw `AppError` with a code from `ErrorCode` (`lib/core/errors/`); never throw a bare `Exception`/`String`
-- MUST map errors to `AppError` in `data/` (dio, Mercure, native error codes); blocs and widgets only see `AppError`
+- MUST map errors to `AppError` in `data/` (Mercure, native error codes); REST errors are mapped by `ApiClient`, endpoint-specific statuses passed as `errors`; blocs and widgets only see `AppError`
 - MUST keep the `ErrorCode` in the bloc state and map it → display message in the view; error codes never carry user text
 - Native: functions return an `int32_t` error code (`0` = success), never throw across the ABI
 

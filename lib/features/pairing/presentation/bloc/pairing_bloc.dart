@@ -1,18 +1,16 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/errors/error_codes.dart';
+import '../../pairing_constants.dart';
 
 part 'pairing_event.dart';
 part 'pairing_state.dart';
 
 class PairingBloc extends Bloc<PairingEvent, PairingState> {
-  PairingBloc(this._config) : super(const PairingState()) {
+  PairingBloc() : super(const PairingState()) {
     on<PairingCodeSubmitted>(_onCodeSubmitted);
   }
-
-  final AppConfig _config;
 
   void _onCodeSubmitted(PairingCodeSubmitted event, Emitter<PairingState> emit) {
     final code = event.code.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
@@ -24,6 +22,5 @@ class PairingBloc extends Bloc<PairingEvent, PairingState> {
     emit(state.copyWith(status: PairingStatus.submitting, code: code));
   }
 
-  bool _isValid(String code) =>
-      code.length == _config.pairingCodeLength && code.split('').every(_config.pairingCodeAlphabet.contains);
+  bool _isValid(String code) => code.length == pairingCodeLength && code.split('').every(pairingCodeAlphabet.contains);
 }

@@ -47,8 +47,6 @@ const pairingCodes = new Map();
 const pairingRateLimits = new Map();
 
 let currentPairingCode = null;
-let nextDeviceSeq = 1;
-let nextJobSeq = 1;
 
 const FIXED_TEST_CODES = {
   '000000000': { status: 429, error: 'RATE_LIMITED', message: 'Too many attempts from this IP, try again later.' },
@@ -160,9 +158,8 @@ app.post('/mock/pairing-codes', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Diagnostics: ConnectionCheckButton sends HEAD to API_BASE_URL (spec A6).
-// Static middleware above already answers GET/HEAD / with the dashboard page,
-// which is enough: "any HTTP response = reachable" (docs/diagnostics.md).
+// Diagnostics: ConnectionCheckButton sends HEAD to SERVER_API_URL (spec A6).
+// Any HTTP response, even a 404 on /api/connect, means reachable (docs/diagnostics.md).
 // ---------------------------------------------------------------------------
 
 app.get('/api/status', (req, res) => {
@@ -170,7 +167,7 @@ app.get('/api/status', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// ENDPOINT_PAIR — /api/connect/pair (spec §4.1, stage 1 + 2 combined for the
+// DeviceService.pair — /api/connect/pair (spec §4.1, stage 1 + 2 combined for the
 // code-based flow: validates the pairing code and registers the device).
 // ---------------------------------------------------------------------------
 
@@ -210,7 +207,7 @@ app.post('/api/connect/pair', (req, res) => {
   entry.used = true;
   entry.usedAt = Date.now();
 
-  const connectId = `conn_${String(nextDeviceSeq++).padStart(6, '0')}`;
+  const connectId = crypto.randomUUID();
   const record = {
     connectId,
     customerName: 'Demo Khach Hang',
@@ -232,7 +229,7 @@ app.post('/api/connect/pair', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// ENDPOINT_TOKEN — /api/connect/token (private_key_jwt, spec §4.1).
+// DeviceService.requestToken — /api/connect/token (private_key_jwt, spec §4.1).
 // The mock does not verify the JWT signature, only that connectId is known.
 // ---------------------------------------------------------------------------
 
@@ -253,7 +250,7 @@ app.post('/api/connect/token', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// ENDPOINT_JOB_DETAIL — /api/connect/jobs/:jobId (spec §4.2).
+// PrintJobsService.jobDetail — /api/connect/jobs/:jobId (spec §4.2).
 // ---------------------------------------------------------------------------
 
 app.get('/api/connect/jobs/:jobId', requireBearerToken, (req, res) => {
@@ -280,7 +277,7 @@ app.get('/files/:jobId.pdf', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// ENDPOINT_JOB_STATUS — /api/connect/jobs/:jobId/status (spec §4.2).
+// PrintJobsService.reportStatus — /api/connect/jobs/:jobId/status (spec §4.2).
 // ---------------------------------------------------------------------------
 
 const VALID_STATUSES = new Set(['printing', 'printed', 'failed', 'cancelled']);
@@ -301,7 +298,7 @@ app.post('/api/connect/jobs/:jobId/status', requireBearerToken, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// ENDPOINT_PRINTERS_SYNC — /api/connect/printers/sync (spec §4.2).
+// PrintersService.sync — /api/connect/printers/sync (spec §4.2).
 // ---------------------------------------------------------------------------
 
 app.post('/api/connect/printers/sync', requireBearerToken, (req, res) => {
@@ -336,7 +333,7 @@ app.post('/mock/jobs', (req, res) => {
   if (!fs.existsSync(SAMPLE_PDF_PATH)) {
     return errorResponse(res, 500, 'SAMPLE_PDF_MISSING', `Expected a sample PDF at ${SAMPLE_PDF_PATH}.`);
   }
-  const id = `job_${String(nextJobSeq++).padStart(6, '0')}`;
+  const id = crypto.randomUUID();
   const job = {
     id,
     printerId,
@@ -367,8 +364,6 @@ app.post('/mock/reset', (req, res) => {
   pairingCodes.clear();
   pairingRateLimits.clear();
   currentPairingCode = null;
-  nextDeviceSeq = 1;
-  nextJobSeq = 1;
   return res.json({ ok: true });
 });
 

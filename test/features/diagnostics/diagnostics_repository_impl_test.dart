@@ -1,29 +1,13 @@
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:device_connect/core/errors/app_error.dart';
 import 'package:device_connect/core/errors/error_codes.dart';
 import 'package:device_connect/features/diagnostics/data/diagnostics_repository_impl.dart';
 
-class _Adapter implements HttpClientAdapter {
-  _Adapter(this.respond);
-
-  final ResponseBody Function(RequestOptions options) respond;
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async => respond(options);
-
-  @override
-  void close({bool force = false}) {}
-}
+import '../../fake_http_adapter.dart';
 
 DiagnosticsRepositoryImpl _repository(ResponseBody Function(RequestOptions options) respond) =>
-    DiagnosticsRepositoryImpl(Dio(BaseOptions(baseUrl: 'https://leaneo.test'))..httpClientAdapter = _Adapter(respond));
+    DiagnosticsRepositoryImpl(fakeApiClient(FakeHttpAdapter(respond)));
 
 Matcher _throwsCode(String code) => throwsA(isA<AppError>().having((e) => e.code, 'code', code));
 

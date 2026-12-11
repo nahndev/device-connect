@@ -358,38 +358,28 @@ Cả hai cách đều cho ra một *phiếu ghép nối*: giá trị ngẫu nhi�
 
 ### 4.3 Cấu hình
 
-Mọi thông tin phụ thuộc backend được khai báo trong file cấu hình, không viết cứng trong code. Đổi backend chỉ cần sửa cấu hình và build lại.
+File cấu hình chỉ chứa những giá trị khác nhau giữa các môi trường. Hợp đồng API (đường dẫn, topic, tên sự kiện, định dạng mã) giống nhau ở mọi môi trường nên được khai báo tập trung trong code, dùng chung với Leaneo và mock. Đổi backend chỉ cần sửa cấu hình và build lại.
 
-**Các mục cần khai báo**
+**Các mục trong file cấu hình**
 
-- **Máy chủ**
-  - `WEB_BASE_URL`: địa chỉ giao diện web Leaneo, dùng để mở trang kết nối và cài đặt.
-  - `API_BASE_URL`: địa chỉ gốc của REST API.
-  - `MERCURE_HUB_URL`: địa chỉ hub Mercure (mặc định `<host>/.well-known/mercure`).
-- **Endpoint** (đường dẫn tương đối với `API_BASE_URL` hoặc `WEB_BASE_URL`)
-  - `ENDPOINT_PAIR`: ghép nối bằng mã.
-  - `ENDPOINT_CONNECT_PAGE`: trang kết nối và cài đặt trên web.
-  - `ENDPOINT_TOKEN`: lấy access token.
-  - `ENDPOINT_JOB_DETAIL`: lấy chi tiết job, chứa tham số `{jobId}`.
-  - `ENDPOINT_JOB_STATUS`: báo trạng thái job.
-  - `ENDPOINT_PRINTERS_SYNC`: đồng bộ danh sách và cấu hình máy in.
-- **Mercure**
-  - `MERCURE_TOPIC_FORMAT`: mẫu topic riêng của mỗi Connect (mặc định `/connect/{connectId}/jobs`).
-  - `MERCURE_EVENT_NEW_JOB`: tên sự kiện báo có job mới.
-  - `MERCURE_EVENT_CONFIG_CHANGED`: tên sự kiện báo cấu hình máy in thay đổi trên Leaneo.
-- **Mã và định dạng**
-  - `PAIRING_CODE_LENGTH`: số ký tự của mã ghép nối (hiện tại 9).
-  - `PAIRING_CODE_ALPHABET`: bảng ký tự của mã (hiện tại Crockford Base32, bỏ I, L, O, U).
-  - `PAIRING_CODE_GROUP_SIZE`: số ký tự mỗi nhóm khi hiển thị (hiện tại 3).
-  - `API_DATA_VERSION`: phiên bản định dạng dữ liệu job và trạng thái.
-  - `ERROR_CODES`: bảng mã lỗi và thông báo hiển thị tương ứng.
-- **Ứng dụng**
-  - `DEEP_LINK_SCHEME`: URI scheme của deep link (mặc định `leaneo-connect`).
-  - `DEEP_LINK_CALLBACK_PATH`: đường dẫn quay về sau khi đăng nhập (mặc định `/auth`).
-  - `OAUTH_CLIENT_ID`: định danh của Connect khi đăng nhập qua trình duyệt.
-  - `OAUTH_SCOPE`: phạm vi quyền Connect yêu cầu (chỉ quyền in).
-  - `CONNECT_TIMEOUT_SECONDS`: thời gian chờ tối đa khi gọi API hoặc mở kết nối.
-  - `RECONNECT_MAX_DELAY_SECONDS`: thời gian chờ tối đa giữa các lần tự nối lại.
+- `SERVER_API_URL`: địa chỉ gốc của API Connect, gồm cả prefix (ví dụ `https://www.leaneo.com/api/connect`). Hệ thống khác có thể đặt API ở prefix bất kỳ.
+- `SERVER_CONNECT_PAGE_URL`: địa chỉ đầy đủ của trang kết nối và cài đặt trên web, cùng server với `SERVER_API_URL`.
+- `MERCURE_HUB_URL`: địa chỉ hub Mercure (thường `<host>/.well-known/mercure`, có thể ở domain riêng).
+- `OAUTH_CLIENT_ID`: định danh Leaneo cấp cho Connect khi ghép nối qua trình duyệt, mỗi môi trường hoặc hệ thống có thể khác nhau.
+
+**Hợp đồng API (khai báo trong code)**
+
+- **Endpoint** (tương đối với `SERVER_API_URL`; `connectId`, `jobId` là UUID do server tạo, `printerId` là SHA-256 dạng hex do Connect tạo)
+  - `POST /pair`: ghép nối bằng mã hoặc bằng mã OAuth.
+  - `POST /token`: lấy access token.
+  - `POST /unpair`: huỷ ghép nối.
+  - `GET /jobs?status=pending`: danh sách job còn chờ.
+  - `GET /jobs/{jobId}`: chi tiết job.
+  - `POST /jobs/{jobId}/status`: báo trạng thái job.
+  - `POST /printers/sync`: đồng bộ danh sách và cấu hình máy in.
+- **Mercure**: topic `/connect/{connectId}/jobs`; sự kiện `job.created` (có job mới) và `printer.config_changed` (cấu hình máy in thay đổi trên Leaneo).
+- **Mã và định dạng**: mã ghép nối 9 ký tự Crockford Base32 (bỏ I, L, O, U), hiển thị theo nhóm 3; phiên bản định dạng dữ liệu `1` (header `X-Api-Data-Version`); bảng mã lỗi và thông báo hiển thị tương ứng.
+- **Ứng dụng**: deep link `leaneo-connect:/auth`; OAuth scope `print` (chỉ quyền in); chờ tối đa 30 giây khi gọi API hoặc mở kết nối; tối đa 60 giây giữa các lần tự nối lại.
 
 **Quy tắc**
 

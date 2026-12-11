@@ -14,8 +14,8 @@ Tray menu: Open, Reconnect, Quit.
 ## Mercure
 
 - One SSE subscription to `MERCURE_HUB_URL` with the access token; outbound only, no polling.
-- Topic `MERCURE_TOPIC_FORMAT` (`{connectId}`); events `MERCURE_EVENT_NEW_JOB`, `MERCURE_EVENT_CONFIG_CHANGED`.
-- Reconnect with exponential backoff (max `RECONNECT_MAX_DELAY_SECONDS`), send `Last-Event-ID`, then fetch pending jobs and reconcile printers.
+- Topic and events from `MercureContract`: `/connect/{connectId}/jobs`, `job.created`, `printer.config_changed`.
+- Reconnect with exponential backoff (max 60 s), send `Last-Event-ID`, then fetch pending jobs and reconcile printers.
 - Token expired → sign a new JWT; refused (revoked) → `failed` and back to pairing.
 - Starts with Windows (MSIX startup task).
 

@@ -9,8 +9,8 @@
 
 ## Sync
 
-- Connect → Leaneo: list, status, Windows name, sent to `ENDPOINT_PRINTERS_SYNC` on each change.
-- Display name and enabled: editable on both sides; Leaneo pushes `MERCURE_EVENT_CONFIG_CHANGED`; last change wins (server time).
+- Connect → Leaneo: list, status, Windows name, sent with `PrintersService.sync` on each change.
+- Display name and enabled: editable on both sides; Leaneo pushes `printer.config_changed`; last change wins (server time).
 - Offline changes are queued, then one full reconciliation on reconnect.
 
 ## Actions

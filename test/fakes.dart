@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/core/storage/credentials.dart';
+import 'package:device_connect/core/storage/credentials_store.dart';
+import 'package:device_connect/core/storage/data_protector.dart';
 import 'package:device_connect/features/connection/domain/connection_status.dart';
 import 'package:device_connect/features/diagnostics/domain/diagnostics_repository.dart';
 import 'package:device_connect/features/printers/domain/printer.dart';
@@ -62,4 +66,28 @@ class FakeDiagnosticsRepository implements DiagnosticsRepository {
   Future<void> checkConnection() async {
     if (error case final error?) throw error;
   }
+}
+
+/// Reversible stand-in for DPAPI.
+class FakeDataProtector implements DataProtector {
+  @override
+  Future<String> protect(String plainText) async => base64Encode(utf8.encode(plainText));
+
+  @override
+  Future<String> unprotect(String protectedText) async => utf8.decode(base64Decode(protectedText));
+}
+
+class FakeCredentialsStore implements CredentialsStore {
+  FakeCredentialsStore([this.credentials]);
+
+  Credentials? credentials;
+
+  @override
+  Future<Credentials?> load() async => credentials;
+
+  @override
+  Future<void> save(Credentials credentials) async => this.credentials = credentials;
+
+  @override
+  Future<void> clear() async => credentials = null;
 }

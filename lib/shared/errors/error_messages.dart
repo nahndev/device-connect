@@ -3,10 +3,19 @@ import '../../core/errors/error_codes.dart';
 /// User message for an [ErrorCode] (spec A2, A6).
 String errorMessage(String code) => switch (code) {
   ErrorCode.invalidPairingCode => 'Mã không hợp lệ hoặc đã được dùng. Hãy xin mã mới từ quản trị viên Leaneo.',
+  ErrorCode.pairingRateLimited => 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.',
   ErrorCode.noNetwork => 'Không kết nối được Internet. Kiểm tra mạng hoặc proxy.',
   ErrorCode.proxyBlocked => 'Proxy đang chặn kết nối tới Leaneo.',
   ErrorCode.invalidServerUrl => 'Sai địa chỉ máy chủ Leaneo.',
+  ErrorCode.serverError => 'Máy chủ Leaneo đang gặp sự cố. Vui lòng thử lại sau.',
   ErrorCode.deviceRevoked => 'Leaneo Connect đã bị huỷ ghép nối.',
   ErrorCode.printersUnavailable => 'Không đọc được danh sách máy in của Windows.',
+  ErrorCode.printerNotFound => 'Không tìm thấy máy in trên máy này.',
+  ErrorCode.printerDisabled => 'Máy in đang bị tắt trong Leaneo Connect.',
+  ErrorCode.downloadFailed => 'Không tải được tài liệu cần in.',
+  ErrorCode.checksumMismatch => 'Tài liệu tải về không khớp, đã huỷ in.',
+  ErrorCode.printFailed => 'Windows không in được tài liệu.',
+  ErrorCode.storageFailed => 'Không lưu được thông tin ghép nối trên máy này.',
+  ErrorCode.notImplemented => 'Chức năng này chưa được hỗ trợ.',
   _ => 'Đã xảy ra lỗi không xác định.',
 };
