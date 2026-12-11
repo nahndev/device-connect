@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:leaneo_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
-import 'package:leaneo_connect/features/print_jobs/print_jobs_constants.dart';
+import 'package:device_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
+import 'package:device_connect/features/print_jobs/print_jobs_constants.dart';
 
 PrintJob _job(int i, {PrintJobStatus status = PrintJobStatus.printing}) => PrintJob(
   id: 'job-$i',

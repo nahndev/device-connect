@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:leaneo_connect/app/app.dart';
-import 'package:leaneo_connect/app/home_page.dart';
-import 'package:leaneo_connect/features/connection/presentation/bloc/connection_bloc.dart';
-import 'package:leaneo_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
-import 'package:leaneo_connect/features/printers/domain/printer.dart';
-import 'package:leaneo_connect/features/printers/domain/printer_status.dart';
+import 'package:device_connect/app/app.dart';
+import 'package:device_connect/app/home_page.dart';
+import 'package:device_connect/features/connection/presentation/bloc/connection_bloc.dart';
+import 'package:device_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
+import 'package:device_connect/features/printers/domain/printer.dart';
+import 'package:device_connect/features/printers/domain/printer_status.dart';
 
 import '../fakes.dart';
 import '../helpers.dart';

@@ -1,5 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:leaneo_connect/features/connection/presentation/bloc/connection_bloc.dart';
+import 'package:device_connect/features/connection/presentation/bloc/connection_bloc.dart';
 
 void main() {
   blocTest<ConnectionBloc, ConnectionState>(

@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:leaneo_connect/core/errors/app_error.dart';
-import 'package:leaneo_connect/features/connection/domain/connection_status.dart';
-import 'package:leaneo_connect/features/diagnostics/domain/diagnostics_repository.dart';
-import 'package:leaneo_connect/features/printers/domain/printer.dart';
-import 'package:leaneo_connect/features/printers/domain/printers_repository.dart';
-import 'package:leaneo_connect/features/tray/domain/tray_action.dart';
-import 'package:leaneo_connect/features/tray/domain/tray_repository.dart';
+import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/features/connection/domain/connection_status.dart';
+import 'package:device_connect/features/diagnostics/domain/diagnostics_repository.dart';
+import 'package:device_connect/features/printers/domain/printer.dart';
+import 'package:device_connect/features/printers/domain/printers_repository.dart';
+import 'package:device_connect/features/tray/domain/tray_action.dart';
+import 'package:device_connect/features/tray/domain/tray_repository.dart';
 
 class FakeTrayRepository implements TrayRepository {
   final actionsController = StreamController<TrayAction>.broadcast();

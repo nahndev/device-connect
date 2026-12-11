@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:leaneo_connect/app/app.dart';
-import 'package:leaneo_connect/features/connection/domain/connection_status.dart';
+import 'package:device_connect/app/app.dart';
+import 'package:device_connect/features/connection/domain/connection_status.dart';
 
 import 'fakes.dart';
 import 'helpers.dart';

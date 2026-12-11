@@ -1,6 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:leaneo_connect/core/errors/error_codes.dart';
-import 'package:leaneo_connect/features/pairing/presentation/bloc/pairing_bloc.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
+import 'package:device_connect/features/pairing/presentation/bloc/pairing_bloc.dart';
 
 import '../../helpers.dart';
 

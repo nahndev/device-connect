@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:leaneo_connect/core/errors/app_error.dart';
-import 'package:leaneo_connect/core/errors/error_codes.dart';
-import 'package:leaneo_connect/features/diagnostics/data/diagnostics_repository_impl.dart';
+import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
+import 'package:device_connect/features/diagnostics/data/diagnostics_repository_impl.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);

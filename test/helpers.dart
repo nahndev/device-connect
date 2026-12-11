@@ -1,4 +1,4 @@
-import 'package:leaneo_connect/core/config/app_config.dart';
+import 'package:device_connect/core/config/app_config.dart';
 
 AppConfig testConfig() => const AppConfig(
   env: 'test',

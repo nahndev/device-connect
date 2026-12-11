@@ -1,7 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
-import 'package:leaneo_connect/core/errors/app_error.dart';
-import 'package:leaneo_connect/core/errors/error_codes.dart';
-import 'package:leaneo_connect/features/diagnostics/presentation/bloc/diagnostics_bloc.dart';
+import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
+import 'package:device_connect/features/diagnostics/presentation/bloc/diagnostics_bloc.dart';
 
 import '../../fakes.dart';
 

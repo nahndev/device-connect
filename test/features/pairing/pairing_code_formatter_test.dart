@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:leaneo_connect/features/pairing/presentation/view/pairing_code_formatter.dart';
+import 'package:device_connect/features/pairing/presentation/view/pairing_code_formatter.dart';
 
 void main() {
   final formatter = PairingCodeFormatter(length: 9, groupSize: 3);
