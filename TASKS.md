@@ -13,19 +13,23 @@ Mock không cần bảo mật hay hành vi chính xác, chỉ dùng để test a
 
 ## Hợp đồng API (mock và Leaneo dùng chung)
 
-Lỗi luôn có dạng `{error, message}`. `connectId`, `jobId` là UUID do server tạo; `printerId` là SHA-256 (hex) do app tạo. Đường dẫn tương đối với `SERVER_API_URL` (đã gồm prefix, ví dụ `https://www.leaneo.com/api/connect`), gọi qua service theo nhóm (`DeviceService`, `PrintJobsService`, `PrintersService`); topic và event trong `MercureContract`.
+Lỗi luôn có dạng `{error, message}` (riêng `/token` theo OAuth: `error` là mã như `invalid_client`, `DEVICE_REVOKED`). `connectId`, `jobId` là UUID do server tạo; `printerId` là SHA-256 (hex) do app tạo. Đường dẫn tương đối với `SERVER_API_URL` (đã gồm prefix, ví dụ `https://www.leaneo.com/api/connect`), gọi qua service theo nhóm (`DeviceService`, `PrintJobsService`, `PrintersService`); topic và event trong `MercureContract`.
 
 | Endpoint | Request | Response |
 | --- | --- | --- |
 | `DeviceService.pair` POST `/pair` | `{code}` hoặc `{authorizationCode, codeVerifier, redirectUri}`, cùng `publicKey` và `device:{name, windowsVersion, appVersion}` | 201 `{connectId, connectName, customerName, siteName, pairedAt}`. Lỗi: 400/404/409/410 cho mã sai, 429 khi thử quá nhiều |
-| `DeviceService.requestToken` POST `/token` | `{connectId, client_assertion_type, client_assertion: JWT}` | `{access_token, token_type, expires_in}`. 401 `DEVICE_REVOKED` nếu đã bị thu hồi |
+| `DeviceService.requestToken` POST `/token` | Form OAuth 2.0: `grant_type=client_credentials`, `client_id=<connectId>`, `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, `client_assertion=<JWT ES256>` | `{access_token, token_type, expires_in, mercure_token}`. 401 `invalid_client`, hoặc `DEVICE_REVOKED` nếu đã bị thu hồi |
 | `DeviceService.unpair` POST `/unpair` (**mới**) | Bearer | 204 |
 | `PrintJobsService.pendingJobIds` GET `/jobs?status=pending` (**mới**) | Bearer | `{jobs:[{id}]}` |
 | `PrintJobsService.jobDetail` GET `/jobs/{jobId}` | Bearer | `{id, documentName, printerId, printerName, fileUrl, sha256, attempt, maxAttempts}` |
 | `PrintJobsService.reportStatus` POST `/jobs/{jobId}/status` | `{status: printing\|printed\|failed, errorCode?, message?}` | 204. 409 nếu job đã bị huỷ |
 | `PrintersService.sync` POST `/printers/sync` | `{full, printers:[{id, windowsName, status, displayName?, enabled?}]}`. Chỉ gửi `displayName`/`enabled` khi đổi ở máy | `{printers:[{id, displayName, enabled}]}`. Server giữ thay đổi sau cùng |
-| Mercure `MERCURE_HUB_URL` GET SSE | `?topic=/connect/{connectId}/jobs`, Bearer, `Last-Event-ID` | `job.created` mang `{jobId}`; `printer.config_changed` mang `{printers:[...]}` hoặc `{command: refresh\|testPage, printerId}` |
+| Mercure `MERCURE_HUB_URL` GET SSE | `?topic=/connect/{connectId}`, Bearer `mercure_token`, `Last-Event-ID` | `job.created` mang `{jobId}`; `printer.config_changed` mang `{printers:[...]}` hoặc `{command: refresh\|testPage, printerId}` |
 | `SERVER_CONNECT_PAGE_URL` (web) | `?client_id&redirect_uri&scope&state&code_challenge&code_challenge_method=S256` | Trang chọn site, rồi chuyển về `leaneo-connect:/auth?code&state` |
+
+JWT `client_assertion`: header `{alg: ES256, typ: JWT}`, claims `iss` = `sub` = `connectId`, `aud` = URL `/token`, `iat`, `exp` (60 s), `jti` (ngẫu nhiên, server từ chối khi dùng lại). `mercure_token` do Leaneo ký bằng khoá của hub, claim `mercure.subscribe = ['/connect/<connectId>']`.
+
+## 1. Nền tảng (core)
 
 - [x] Gom hợp đồng API vào code (service theo nhóm API, `MercureContract`, `pairing_constants.dart`); `config/*.env` chỉ còn `ENV`, `SERVER_API_URL` (gồm prefix `/api/connect`), `SERVER_CONNECT_PAGE_URL`, `MERCURE_HUB_URL`, `OAUTH_CLIENT_ID`. Thêm `unpair`, `pendingJobs`.
 - [x] Thêm mã lỗi vào `lib/core/errors/error_codes.dart` và thông báo tương ứng trong `lib/shared/errors/error_messages.dart`: `pairingRateLimited`, `printerNotFound`, `printerDisabled`, `downloadFailed`, `checksumMismatch`, `printFailed`, `notImplemented`, `serverError`.
@@ -33,7 +37,8 @@ Lỗi luôn có dạng `{error, message}`. `connectId`, `jobId` là UUID do serv
 - [x] Tạo `lib/core/storage/credentials.dart` (connectId, connectName, siteName, customerName) và `credentials_store.dart`:
   - lưu file JSON trong thư mục app support (package `path_provider`);
   - mã hoá DPAPI qua `windows_core` (bước 2), có interface để test giả được.
-. Native `windows_core` (C#, chỉ build và test được trên Windows)
+
+## 2. Native `windows_core` (C#, chỉ build và test được trên Windows)
 
 Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffigen, Dart API trong `lib/src/<area>/`, cập nhật bảng Spec trong README.
 
@@ -46,32 +51,42 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 - [x] Bảng mã lỗi mới trong `NativeErrors.cs` (`-2`…`-8`: tham số sai, DPAPI, khoá, máy in không tìm thấy, PDF lỗi, spooler); `NativeCall` gom try/catch của các export.
 - [x] File `.csproj`: TargetFramework `net10.0-windows10.0.19041.0` (projection CsWinRT cho `Windows.Data.Pdf`). Cần kiểm tra `dotnet publish` Native AOT trên Windows.
 
+## 2b. Kiểm tra native trên Windows (làm khi chuyển sang máy Windows)
+
+- [ ] `dotnet publish packages/windows_core/native/WindowsCore -c Release -r win-x64`: Native AOT build được, nhất là projection CsWinRT của `Windows.Data.Pdf` (`net10.0-windows10.0.19041.0`).
+- [ ] `cd packages/windows_core && dart test`: các test `@TestOn('windows')` (common, crypto, protection, printer).
+- [ ] Kiểm tra tay: khoá nằm trong TPM trên máy có TPM; in `assets/print/test_page.pdf` ra máy in thật; `waitForChange` báo khi thêm / gỡ / tắt máy in.
+- [ ] `flutter run -d windows`: hook build gói DLL vào app.
+
 ## 3. Ghép nối bằng mã (A2, §4.1)
 
+- [ ] `lib/core/auth/device_key.dart` (interface: `ensure`, `publicJwk`, `sign`, `delete`) và `windows_device_key.dart` (gọi `WindowsKeys` trong `Isolate.run`, đổi `WindowsCoreException` sang `AppError`); tên khoá là hằng số; dùng chung cho bước 3 và 4, có bản giả để test.
 - [ ] `features/pairing/domain/pairing_repository.dart` và `data/pairing_repository_impl.dart`:
-  - lấy khoá công khai (native) và thông tin máy, gọi `DeviceService.pair`;
-  - map lỗi sang `invalidPairingCode`, `pairingRateLimited`, `noNetwork`;
-  - lưu credentials.
+  - `DeviceKey.ensure` rồi `publicJwk`; thông tin máy: `Platform.localHostname`, `Platform.operatingSystemVersion`, `AppConfig.appVersion`;
+  - gọi `DeviceService.pair` (lỗi đã là `AppError`: `invalidPairingCode`, `pairingRateLimited`, `noNetwork`…);
+  - lưu credentials bằng `CredentialsStore`.
+- [ ] Đăng ký `DeviceService`, `DeviceKey` và repository trong `lib/app/di.dart`.
 - [ ] `PairingBloc`: trạng thái `submitting` chuyển sang `success` hoặc `failure`.
-- [ ] `ConnectionBloc`: thêm `ConnectionPaired(credentials)`; lúc khởi động đọc credentials đã lưu để vào thẳng `HomePage`.
+- [ ] `ConnectionBloc`: thêm `ConnectionPaired(credentials)`; `ConnectionState` thêm `customerName`; lúc khởi động đọc credentials đã lưu để vào thẳng `HomePage`.
 - [ ] Mock: `/api/connect/pair` trả thêm `connectName`.
-- [ ] Test: repository (adapter dio giả), `bloc_test`, widget test `PairingPage`.
+- [ ] Test: repository (`FakeHttpAdapter`, `DeviceKey` và `CredentialsStore` giả), `bloc_test`, widget test `PairingPage`.
 
 ## 4. Token và interceptor (§4.1)
 
-- [ ] `lib/core/auth/token_provider.dart`: ký JWT `private_key_jwt` bằng native, gọi `DeviceService.requestToken`, cache token tới khi hết hạn.
+- [x] `DeviceService.requestToken` gửi form OAuth 2.0 (`grant_type=client_credentials`, `client_id`); mock `/token` nhận form và trả `mercure_token`.
+- [ ] `lib/core/auth/token_provider.dart`: tạo JWT (claims ở mục hợp đồng), ký bằng `DeviceKey.sign`, gọi `DeviceService.requestToken`, cache `access_token` và `mercure_token` tới khi hết hạn.
 - [ ] `lib/core/network/auth_interceptor.dart`:
   - gắn Bearer vào request;
   - 401 hết hạn thì xin token mới và thử lại 1 lần;
-  - `DEVICE_REVOKED` thì throw `AppError(deviceRevoked)` và phát stream `revocations`.
-- [ ] Gắn interceptor vào `ApiClient` (`lib/core/network/api_client.dart`) và đăng ký trong `lib/app/di.dart`; các service không đổi.
+  - `ApiClient` đã báo `AppError(deviceRevoked)`; interceptor chỉ phát stream `revocations`.
+- [ ] Gắn interceptor vào `ApiClient` và đăng ký trong `lib/app/di.dart`; các service không đổi. Request `/token` không được đi qua auth (dùng `ApiClient` riêng không có interceptor, hoặc cờ bỏ qua auth) để tránh gọi vòng.
 - [ ] Test: token cache và refresh, retry khi 401.
 
 ## 5. Kết nối Mercure (A3, A7, §4.2)
 
 - [ ] `lib/core/network/mercure/sse_parser.dart` (parser SSE thuần Dart) và `mercure_client.dart` (dio stream, header `Last-Event-ID`).
 - [ ] `features/connection/domain/connection_repository.dart` và `data/connection_repository_impl.dart`:
-  - vòng lặp: lấy token, subscribe topic;
+  - vòng lặp: lấy `mercure_token`, subscribe `MercureContract.topic(connectId)`;
   - trạng thái `connected`, `reconnecting` (backoff tăng dần, tối đa 60 s, hằng số private trong `connection_repository_impl.dart`), hoặc `failed` / `unpaired` khi bị thu hồi;
   - phát stream `events` và `reconnected`.
 - [ ] `ConnectionBloc`:
@@ -86,11 +101,11 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 6. Máy in: đồng bộ và thao tác (A4, A6, B3)
 
-- [ ] `PrintersRepositoryImpl`: lấy danh sách từ native, theo dõi thay đổi bằng `wc_wait_printer_change`.
+- [ ] `PrintersRepositoryImpl`: lấy danh sách từ `WindowsPrinters.listJson`, theo dõi thay đổi bằng `WindowsPrinters.waitForChange` trong một isolate chạy vòng lặp; đổi `WindowsCoreException` sang `AppError`.
 - [ ] Đồng bộ bằng `PrintersService.sync`: thay đổi khi mất mạng được đưa vào hàng đợi; khi kết nối lại thì gửi đồng bộ toàn bộ (`full`).
 - [ ] Áp dụng `printer.config_changed`; lệnh `refresh` và `testPage` từ Leaneo được thực hiện trên máy.
 - [ ] **In thử**: chép `assets/print/test_page.pdf` ra thư mục tạm, in bằng `WindowsPrinting.printPdf` trong isolate, rồi xoá file tạm.
-- [ ] **Xem log**: log riêng từng máy in, lưu trong bộ nhớ, tối đa N dòng (job, kết quả, lỗi, lần in thử); mở bằng dialog từ menu; bật hai mục menu đang disable.
+- [ ] **Xem log**: log riêng từng máy in, lưu trong bộ nhớ, tối đa `maxPrinterLogLines` dòng (hằng số trong `printers_constants.dart`) (job, kết quả, lỗi, lần in thử); mở bằng dialog từ menu; bật hai mục menu đang disable.
 - [ ] Mock:
   - sync merge theo nguyên tắc thay đổi sau cùng thắng;
   - `/mock/printers/:id` đổi tên / bật tắt rồi đẩy `config_changed`;
@@ -103,11 +118,11 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
   1. lấy chi tiết job;
   2. báo `printing`;
   3. kiểm tra máy in tồn tại và đang bật;
-  4. tải PDF vào thư mục tạm;
+  4. tải PDF từ `fileUrl` vào thư mục tạm bằng một `Dio` riêng (link có chữ ký, có thể khác host: không gửi Bearer, không qua `ApiClient`);
   5. kiểm tra SHA-256 (package `crypto`);
-  6. in bằng `wc_print_pdf` trong isolate;
+  6. in bằng `WindowsPrinting.printPdf` trong isolate, đổi `WindowsCoreException` sang `AppError` (`printerNotFound`, `printFailed`…);
   7. luôn xoá file tạm;
-  8. báo `printed` hoặc `failed` kèm `errorCode`.
+  8. báo `printed` hoặc `failed` kèm `errorCode`; 409 (job đã bị huỷ) thì dừng, không báo `failed` (thêm `ErrorCode.jobCancelled`).
 - [ ] `PrintJobsBloc`:
   - nghe `job.created`; mỗi lần kết nối lại thì lấy job còn chờ bằng `PrintJobsService.pendingJobIds`;
   - xử lý tuần tự từng job;
