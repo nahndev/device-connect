@@ -1,4 +1,4 @@
-// Mock REST API for Leaneo Connect (Windows app) local development.
+// Mock REST API for Device Connect (Windows app) local development.
 // Stands in for the real PHP/Symfony backend. Endpoints match config/local.env.
 // State lives in memory only and resets on restart.
 
@@ -143,7 +143,7 @@ function requireBearerToken(req, res, next) {
 
 // ---------------------------------------------------------------------------
 // Pairing codes — shown on the dashboard (public/index.html) so a developer
-// can type one into the app's PairingPage, same as an admin would in Leaneo.
+// can type one into the app's PairingPage, same as an admin would in the web app.
 // ---------------------------------------------------------------------------
 
 app.get('/mock/pairing-codes/current', (req, res) => {
@@ -166,7 +166,7 @@ app.post('/mock/pairing-codes', (req, res) => {
 // ---------------------------------------------------------------------------
 
 app.get('/api/status', (req, res) => {
-  res.json({ name: 'leaneo-connect-mock-server', status: 'ok', devices: devices.size, jobs: jobs.size });
+  res.json({ name: 'device-connect-mock-server', status: 'ok', devices: devices.size, jobs: jobs.size });
 });
 
 // ---------------------------------------------------------------------------
@@ -213,7 +213,7 @@ app.post('/api/connect/pair', (req, res) => {
   const connectId = `conn_${String(nextDeviceSeq++).padStart(6, '0')}`;
   const record = {
     connectId,
-    customerName: 'Leaneo Demo Khach Hang',
+    customerName: 'Demo Khach Hang',
     siteName: 'Chi nhanh Ha Noi',
     deviceName: device?.name ?? 'Unknown device',
     publicKey: publicKey ?? null,
@@ -375,6 +375,6 @@ app.post('/mock/reset', (req, res) => {
 generatePairingCode();
 
 app.listen(PORT, () => {
-  console.log(`Leaneo Connect mock server listening on http://localhost:${PORT}`);
+  console.log(`Device Connect mock server listening on http://localhost:${PORT}`);
   console.log(`Dashboard: http://localhost:${PORT}/  Pairing code: ${formatPairingCode(currentPairingCode)}`);
 });
