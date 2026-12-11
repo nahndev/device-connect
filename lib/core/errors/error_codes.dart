@@ -20,6 +20,7 @@ abstract final class ErrorCode {
   static const jobNotCancellable = 'JOB_NOT_CANCELLABLE';
   static const storageFailed = 'STORAGE_FAILED';
   static const deviceKeyFailed = 'DEVICE_KEY_FAILED';
+  static const startupFailed = 'STARTUP_FAILED';
   static const notImplemented = 'NOT_IMPLEMENTED';
   static const unknown = 'UNKNOWN';
 }

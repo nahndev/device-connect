@@ -34,6 +34,8 @@ import '../features/printers/data/printers_service.dart';
 import '../features/printers/domain/printer_log.dart';
 import '../features/printers/domain/printers_repository.dart';
 import '../features/printers/presentation/bloc/printers_bloc.dart';
+import '../features/startup/data/startup_repository_impl.dart';
+import '../features/startup/domain/startup_repository.dart';
 import '../features/tray/data/tray_repository_impl.dart';
 import '../features/tray/domain/tray_repository.dart';
 import '../features/tray/presentation/bloc/tray_bloc.dart';
@@ -52,6 +54,7 @@ class AppDependencies extends StatelessWidget {
     this.pairingRepository,
     this.connectionRepository,
     this.printJobsRepository,
+    this.startupRepository,
     super.key,
   });
 
@@ -67,6 +70,7 @@ class AppDependencies extends StatelessWidget {
   final PairingRepository? pairingRepository;
   final ConnectionRepository? connectionRepository;
   final PrintJobsRepository? printJobsRepository;
+  final StartupRepository? startupRepository;
   final Widget child;
 
   @override
@@ -121,6 +125,7 @@ class AppDependencies extends StatelessWidget {
             ),
         dispose: (repository) => repository.dispose(),
       ),
+      RepositoryProvider<StartupRepository>(create: (_) => startupRepository ?? const StartupRepositoryImpl()),
       RepositoryProvider<TrayRepository>(create: (_) => trayRepository ?? TrayRepositoryImpl()),
       RepositoryProvider<PrinterLog>(create: (_) => MemoryPrinterLog()),
       RepositoryProvider<PdfPrinter>(create: (_) => const WindowsPdfPrinter()),

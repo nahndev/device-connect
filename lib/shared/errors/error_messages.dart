@@ -22,6 +22,7 @@ String errorMessage(String code) => switch (code) {
   ErrorCode.printFailed => 'Windows không in được tài liệu.',
   ErrorCode.storageFailed => 'Không lưu được thông tin ghép nối trên máy này.',
   ErrorCode.deviceKeyFailed => 'Không tạo được khoá bảo mật trên máy này.',
+  ErrorCode.startupFailed => 'Không đổi được cài đặt khởi động cùng Windows.',
   ErrorCode.notImplemented => 'Chức năng này chưa được hỗ trợ.',
   _ => 'Đã xảy ra lỗi không xác định.',
 };

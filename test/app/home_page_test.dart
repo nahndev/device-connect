@@ -32,6 +32,7 @@ Future<void> _pumpPaired(
       credentialsStore: FakeCredentialsStore(testCredentials),
       connectionRepository: FakeConnectionRepository(testCredentials),
       printJobsRepository: printJobs,
+      startupRepository: FakeStartupRepository(),
     ),
   );
   final context = tester.element(find.byType(MaterialApp));

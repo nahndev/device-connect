@@ -4,6 +4,7 @@ import '../features/connection/presentation/view/connection_panel.dart';
 import '../features/diagnostics/presentation/view/connection_check_button.dart';
 import '../features/print_jobs/presentation/view/recent_jobs_section.dart';
 import '../features/printers/presentation/view/printers_section.dart';
+import '../features/startup/presentation/view/startup_section.dart';
 
 /// Main window once paired (spec A3).
 class HomePage extends StatelessWidget {
@@ -30,6 +31,8 @@ class HomePage extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             const ConnectionPanel(actions: [ConnectionCheckButton()]),
+            gap,
+            const StartupSection(),
             gap,
             if (isWide)
               const Row(

@@ -161,6 +161,10 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 - [x] Thêm `startup_task` vào `msix_config`, khởi động với tham số `--autostart`.
 - [x] `main.dart` và `TrayBloc`: chạy với `--autostart` thì mở ẩn trong khay, không gọi `windowManager.show()`; chưa ghép nối thì vẫn hiện cửa sổ. Runner tạo cửa sổ ẩn (`flutter_window.cpp`), `main.dart` tự hiện khi chạy bình thường.
 - [ ] Kiểm tra trên Windows: cài MSIX, đăng nhập lại thì app nằm trong khay; tắt được trong Settings > Apps > Startup; mở app lần nữa thì cửa sổ hiện lên.
+- [x] Native `startup` (`windows_core`): `wc_get_startup_task_state`, `wc_set_startup_task_enabled` (MSIX `StartupTask`), lỗi `-9` khi không chạy từ gói MSIX.
+- [x] Feature `startup`: công tắc **Khởi động cùng Windows** trên màn hình chính; bị khoá khi người dùng tắt trong Cài đặt Windows (kèm nút mở `ms-settings:startupapps`), khi bị policy quản lý hoặc khi chạy `flutter run`; đọc lại khi cửa sổ được mở lại.
+- [x] Test: `StartupBloc`, `StartupSection`.
+- [ ] Kiểm tra trên Windows: build DLL, bật / tắt công tắc rồi xem Settings > Apps > Startup; tắt trong Settings thì công tắc bị khoá.
 
 ## 10. Dashboard mock và tài liệu
 

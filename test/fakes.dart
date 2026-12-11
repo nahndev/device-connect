@@ -18,6 +18,8 @@ import 'package:device_connect/features/print_jobs/domain/print_job_status.dart'
 import 'package:device_connect/features/print_jobs/domain/print_jobs_repository.dart';
 import 'package:device_connect/features/printers/domain/printer.dart';
 import 'package:device_connect/features/printers/domain/printers_repository.dart';
+import 'package:device_connect/features/startup/domain/startup_repository.dart';
+import 'package:device_connect/features/startup/domain/startup_status.dart';
 import 'package:device_connect/features/tray/domain/tray_action.dart';
 import 'package:device_connect/features/tray/domain/tray_repository.dart';
 
@@ -243,4 +245,31 @@ class FakePrintJobsRepository implements PrintJobsRepository {
 
   @override
   Future<void> dispose() => updatesController.close();
+}
+
+class FakeStartupRepository implements StartupRepository {
+  FakeStartupRepository([this.status = StartupStatus.enabled]);
+
+  StartupStatus status;
+  AppError? error;
+  var settingsOpenCount = 0;
+
+  @override
+  Future<StartupStatus> load() async {
+    if (error case final error?) throw error;
+    return status;
+  }
+
+  @override
+  Future<StartupStatus> setEnabled({required bool isEnabled}) async {
+    if (error case final error?) throw error;
+    if (status.canChange) status = isEnabled ? StartupStatus.enabled : StartupStatus.disabled;
+    return status;
+  }
+
+  @override
+  Future<void> openSystemSettings() async {
+    if (error case final error?) throw error;
+    settingsOpenCount++;
+  }
 }

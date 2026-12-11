@@ -10,6 +10,7 @@ import '../features/pairing/domain/pairing_repository.dart';
 import '../features/print_jobs/domain/print_jobs_repository.dart';
 import '../features/pairing/presentation/view/pairing_page.dart';
 import '../features/printers/domain/printers_repository.dart';
+import '../features/startup/domain/startup_repository.dart';
 import '../features/tray/domain/tray_repository.dart';
 import 'app_theme.dart';
 import 'di.dart';
@@ -26,6 +27,7 @@ class App extends StatelessWidget {
     this.pairingRepository,
     this.connectionRepository,
     this.printJobsRepository,
+    this.startupRepository,
     super.key,
   });
 
@@ -38,6 +40,7 @@ class App extends StatelessWidget {
   final PairingRepository? pairingRepository;
   final ConnectionRepository? connectionRepository;
   final PrintJobsRepository? printJobsRepository;
+  final StartupRepository? startupRepository;
 
   @override
   Widget build(BuildContext context) => AppDependencies(
@@ -50,6 +53,7 @@ class App extends StatelessWidget {
     pairingRepository: pairingRepository,
     connectionRepository: connectionRepository,
     printJobsRepository: printJobsRepository,
+    startupRepository: startupRepository,
     child: MaterialApp(
       title: 'Leaneo Connect',
       debugShowCheckedModeBanner: false,
