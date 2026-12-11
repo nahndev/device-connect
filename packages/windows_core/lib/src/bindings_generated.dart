@@ -42,10 +42,6 @@ external ffi.Pointer<ffi.Char> wc_list_printers();
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>()
 external int wc_print_pdf(ffi.Pointer<ffi.Char> printer_name, ffi.Pointer<ffi.Char> pdf_path);
 
-/// Prints a sample test page to printer_name using GDI. Returns 0 on success, otherwise an error code.
-@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>()
-external int wc_print_test_page(ffi.Pointer<ffi.Char> printer_name);
-
 /// Encrypts UTF-8 text for the current Windows user (DPAPI). Returns 0 on success, otherwise an error code.
 /// On success *out_protected is the base64 ciphertext, released with wc_free.
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
