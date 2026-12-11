@@ -353,12 +353,12 @@
     tbody.innerHTML = jobs
       .map((j) => {
         const status = (JOB_STATUS[j.status] ?? esc(j.status)) + (j.errorCode ? `<br /><span class="mono muted">${esc(j.errorCode)}</span>` : '');
-        const cancellable = j.status === 'pending' || j.status === 'printing' || (j.status === 'failed' && j.attempt < j.maxAttempts);
+        const cancellable = j.status === 'pending' || j.status === 'printing' || j.nextAttemptAt;
         return `<tr>
           <td>${esc(j.documentName)}<br /><span class="mono muted">${esc(j.id)}</span></td>
           <td>${esc(j.printerName)}</td>
           <td>${status}</td>
-          <td>${j.attempt}/${j.maxAttempts}</td>
+          <td>${j.attempt}/${j.maxAttempts}${j.nextAttemptAt ? `<br /><span class="warn">in lại lúc ${new Date(j.nextAttemptAt).toLocaleTimeString('vi-VN')}</span>` : ''}</td>
           <td>${new Date(j.createdAt).toLocaleTimeString('vi-VN')}</td>
           <td>${cancellable ? `<button class="danger secondary small" data-cancel="${esc(j.id)}">Huỷ</button>` : ''}</td>
         </tr>`;

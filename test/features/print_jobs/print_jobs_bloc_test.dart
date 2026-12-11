@@ -1,5 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
 import 'package:device_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
 import 'package:device_connect/features/print_jobs/print_jobs_constants.dart';
 
@@ -60,4 +62,53 @@ void main() {
     ],
     verify: (_) => expect(repository.isStarted, isTrue),
   );
+
+  group('cancelling a retry', () {
+    final failed = PrintJob(
+      id: 'job-1',
+      documentName: 'Doc 1.pdf',
+      printerName: 'HP',
+      status: PrintJobStatus.failed,
+      receivedAt: DateTime(2026, 12, 10, 8, 1),
+      nextAttemptAt: DateTime(2026, 12, 10, 8, 2),
+    );
+    late FakePrintJobsRepository repository;
+
+    setUp(() => repository = FakePrintJobsRepository());
+
+    blocTest<PrintJobsBloc, PrintJobsState>(
+      'shows the job as cancelling, then cancelled',
+      build: () => PrintJobsBloc(repository),
+      seed: () => PrintJobsState(jobs: [failed]),
+      act: (bloc) async {
+        bloc.add(const PrintJobsStarted());
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(PrintJobRetryCancelled(failed));
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => [
+        PrintJobsState(jobs: [failed], cancellingJobIds: const {'job-1'}),
+        PrintJobsState(jobs: [failed], cancelRetryResult: const CancelRetryResult('job-1', serial: 1)),
+        PrintJobsState(
+          jobs: [failed.copyWith(status: PrintJobStatus.cancelled)],
+          cancelRetryResult: const CancelRetryResult('job-1', serial: 1),
+        ),
+      ],
+      verify: (_) => expect(repository.cancelledRetries, ['job-1']),
+    );
+
+    blocTest<PrintJobsBloc, PrintJobsState>(
+      'reports why it could not be cancelled',
+      build: () => PrintJobsBloc(repository..cancelRetryError = const AppError(ErrorCode.jobNotCancellable)),
+      seed: () => PrintJobsState(jobs: [failed]),
+      act: (bloc) => bloc.add(PrintJobRetryCancelled(failed)),
+      expect: () => [
+        PrintJobsState(jobs: [failed], cancellingJobIds: const {'job-1'}),
+        PrintJobsState(
+          jobs: [failed],
+          cancelRetryResult: const CancelRetryResult('job-1', errorCode: ErrorCode.jobNotCancellable, serial: 1),
+        ),
+      ],
+    );
+  });
 }

@@ -22,7 +22,8 @@ import 'print_jobs_service.dart';
 
 /// Prints jobs one at a time: detail → report `printing` → check the printer → download and check SHA-256 →
 /// print → delete the file → report `printed` or `failed`. A 409 on a report means Leaneo cancelled the job: it
-/// stops there, without reporting `failed`. Retries are decided by Leaneo, which sends the job again.
+/// stops there, without reporting `failed`. Retries are decided by Leaneo, which sends the job again: the answer to
+/// `failed` says when, and [cancelRetry] stops it.
 class PrintJobsRepositoryImpl implements PrintJobsRepository {
   PrintJobsRepositoryImpl(
     this._service,
@@ -60,6 +61,12 @@ class PrintJobsRepositoryImpl implements PrintJobsRepository {
     _subscriptions
       ..add(_connection.events.where((e) => e.type == MercureContract.newJobEvent).listen(_onJobCreated))
       ..add(_connection.connected.listen((_) => unawaited(_fetchPending())));
+  }
+
+  @override
+  Future<void> cancelRetry(PrintJob job) async {
+    await _service.cancel(job.id);
+    _emit(job.copyWith(status: PrintJobStatus.cancelled, errorCode: job.errorCode));
   }
 
   @override
@@ -122,6 +129,8 @@ class PrintJobsRepositoryImpl implements PrintJobsRepository {
       printerName: detail.printerName,
       status: PrintJobStatus.printing,
       receivedAt: _now(),
+      attempt: detail.attempt,
+      maxAttempts: detail.maxAttempts,
     );
     _emit(job);
     try {
@@ -130,11 +139,13 @@ class PrintJobsRepositoryImpl implements PrintJobsRepository {
       await _service.reportStatus(jobId, PrintJobStatus.printed);
       job = job.copyWith(status: PrintJobStatus.printed);
     } on AppError catch (error) {
-      job = job.copyWith(
-        status: error.code == ErrorCode.jobCancelled ? PrintJobStatus.cancelled : PrintJobStatus.failed,
-        errorCode: error.code,
-      );
-      if (job.status == PrintJobStatus.failed) await _reportFailed(jobId, error.code);
+      job = error.code == ErrorCode.jobCancelled
+          ? job.copyWith(status: PrintJobStatus.cancelled, errorCode: error.code)
+          : job.copyWith(
+              status: PrintJobStatus.failed,
+              errorCode: error.code,
+              nextAttemptAt: await _reportFailed(jobId, error.code),
+            );
     }
     _emit(job);
     _log.add(
@@ -159,11 +170,13 @@ class PrintJobsRepositoryImpl implements PrintJobsRepository {
     }
   }
 
-  Future<void> _reportFailed(String jobId, String errorCode) async {
+  /// Returns when Leaneo prints the job again, if it does.
+  Future<DateTime?> _reportFailed(String jobId, String errorCode) async {
     try {
-      await _service.reportStatus(jobId, PrintJobStatus.failed, errorCode: errorCode);
+      return await _service.reportStatus(jobId, PrintJobStatus.failed, errorCode: errorCode);
     } on AppError catch (error) {
       _logger.error('Failure not reported', error.code);
+      return null;
     }
   }
 
@@ -173,7 +186,15 @@ class PrintJobsRepositoryImpl implements PrintJobsRepository {
 }
 
 class _JobDetail {
-  const _JobDetail(this.documentName, this.printerId, this.printerName, this.fileUrl, this.sha256);
+  const _JobDetail(
+    this.documentName,
+    this.printerId,
+    this.printerName,
+    this.fileUrl,
+    this.sha256, {
+    required this.attempt,
+    required this.maxAttempts,
+  });
 
   factory _JobDetail.parse(Map<String, Object?> json) => switch (json) {
     {
@@ -183,7 +204,21 @@ class _JobDetail {
       'fileUrl': final String fileUrl,
       'sha256': final String sha256,
     } =>
-      _JobDetail(documentName, printerId, printerName, fileUrl, sha256),
+      _JobDetail(
+        documentName,
+        printerId,
+        printerName,
+        fileUrl,
+        sha256,
+        attempt: switch (json['attempt']) {
+          final int attempt => attempt,
+          _ => 1,
+        },
+        maxAttempts: switch (json['maxAttempts']) {
+          final int maxAttempts => maxAttempts,
+          _ => 1,
+        },
+      ),
     _ => throw const AppError(ErrorCode.serverError),
   };
 
@@ -192,4 +227,6 @@ class _JobDetail {
   final String printerName;
   final String fileUrl;
   final String sha256;
+  final int attempt;
+  final int maxAttempts;
 }

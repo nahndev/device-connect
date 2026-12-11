@@ -18,6 +18,7 @@ String errorMessage(String code) => switch (code) {
   ErrorCode.downloadFailed => 'Không tải được tài liệu cần in.',
   ErrorCode.checksumMismatch => 'Tài liệu tải về không khớp, đã huỷ in.',
   ErrorCode.jobCancelled => 'Lệnh in đã bị huỷ trong Leaneo.',
+  ErrorCode.jobNotCancellable => 'Lệnh in đã bắt đầu in lại, không huỷ được nữa.',
   ErrorCode.printFailed => 'Windows không in được tài liệu.',
   ErrorCode.storageFailed => 'Không lưu được thông tin ghép nối trên máy này.',
   ErrorCode.deviceKeyFailed => 'Không tạo được khoá bảo mật trên máy này.',

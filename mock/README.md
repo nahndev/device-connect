@@ -36,7 +36,8 @@ Errors are always `{error, message}` (except `/token`, which follows OAuth: `err
 | POST `/unpair` | Bearer | 204 |
 | GET `/jobs?status=pending` | Bearer | `{jobs: [{id}]}` |
 | GET `/jobs/{jobId}` | Bearer | `{id, documentName, printerId, printerName, fileUrl, sha256, attempt, maxAttempts}` |
-| POST `/jobs/{jobId}/status` | Bearer, `{status: printing \| printed \| failed, errorCode?, message?}` | 204. 409 once the job is cancelled |
+| POST `/jobs/{jobId}/status` | Bearer, `{status: printing \| printed \| failed, errorCode?, message?}` | 204; for `failed` 200 `{nextAttemptAt}` (ISO, `null` after the last attempt). 409 once the job is cancelled |
+| POST `/jobs/{jobId}/cancel` | Bearer | 204: Leaneo stops retrying the job. 409 `JOB_NOT_CANCELLABLE` while printing or once printed |
 | POST `/printers/sync` | Bearer, `{full, printers: [{id, windowsName, status, displayName?, enabled?}]}`; `displayName` / `enabled` only when changed on the Connect | `{printers: [{id, displayName, enabled}]}`; the last change wins |
 | Mercure GET SSE on `MERCURE_HUB_URL` | `?topic=/connect/{connectId}`, Bearer `mercure_token`, `Last-Event-ID` | `job.created` `{jobId}`; `printer.config_changed` `{printers: [...]}` or `{command: refresh \| testPage, printerId}` |
 | Web page `SERVER_CONNECT_PAGE_URL` | `?response_type=code&client_id&redirect_uri&scope&state&code_challenge&code_challenge_method=S256` | Site picker, then redirect to `leaneo-connect:/auth?code&state` (or `?error=access_denied&state`) |
@@ -55,7 +56,7 @@ The mock checks less than Leaneo must: it does not verify the JWT signature, the
 - devices with their open Mercure streams; **Thu hồi** revokes one;
 - printers of the selected device: rename / enable (pushes `printer.config_changed`), **In thử**, **Yêu cầu app làm
   mới**;
-- jobs: create one for a printer (pushes `job.created`), see status, attempt and error code, **Huỷ**;
+- jobs: create one for a printer (pushes `job.created`), see status, attempt, next retry time and error code, **Huỷ**;
 - **Reset mock** clears everything.
 
 ## What it implements
@@ -71,7 +72,9 @@ The mock checks less than Leaneo must: it does not verify the JWT signature, the
   `attempt`, `maxAttempts`); `fileUrl` points at `GET /files/:jobId.pdf` which always serves `files/sample.pdf`
 - `POST /api/connect/jobs/:jobId/status` — `{status: printing | printed | failed, errorCode?, message?}`; 409
   `JOB_CANCELLED` once cancelled. `failed` is retried: pending again and `job.created` pushed after 30 s, then
-  2 min, 3 attempts in all (`MOCK_FAST_RETRY=1`: 3 s, 6 s)
+  2 min, 3 attempts in all (`MOCK_FAST_RETRY=1`: 3 s, 6 s); the answer gives `nextAttemptAt`
+- `POST /api/connect/jobs/:jobId/cancel` — the Connect cancels a job (its scheduled retry); 409 while printing or
+  once printed
 - `POST /api/connect/printers/sync` — printer list sync: last change wins (`displayName` / `enabled` only sent when
   changed on the Connect), `full` marks missing printers `notFound`, returns `{printers: [{id, displayName, enabled}]}`
 - `POST /api/connect/unpair` — the Connect leaves (marks it revoked, closes its Mercure streams)

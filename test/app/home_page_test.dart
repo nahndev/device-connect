@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:device_connect/app/app.dart';
 import 'package:device_connect/app/home_page.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
 import 'package:device_connect/features/connection/presentation/bloc/connection_bloc.dart';
 import 'package:device_connect/features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
 import 'package:device_connect/features/printers/domain/printer.dart';
@@ -17,6 +18,7 @@ Future<void> _pumpPaired(
   WidgetTester tester, {
   FakeDiagnosticsRepository? diagnostics,
   FakePrintersRepository? printers,
+  FakePrintJobsRepository? printJobs,
 }) async {
   tester.view.physicalSize = const Size(1200, 900);
   tester.view.devicePixelRatio = 1;
@@ -29,6 +31,7 @@ Future<void> _pumpPaired(
       diagnosticsRepository: diagnostics ?? FakeDiagnosticsRepository(),
       credentialsStore: FakeCredentialsStore(testCredentials),
       connectionRepository: FakeConnectionRepository(testCredentials),
+      printJobsRepository: printJobs,
     ),
   );
   final context = tester.element(find.byType(MaterialApp));
@@ -112,5 +115,34 @@ void main() {
 
     expect(find.text('Log: Accueil'), findsOneWidget);
     expect(find.text('Chưa có hoạt động nào.'), findsOneWidget);
+  });
+
+  testWidgets('shows when a failed job is printed again and cancels the retry', (tester) async {
+    final printJobs = FakePrintJobsRepository();
+    await _pumpPaired(tester, printJobs: printJobs);
+    printJobs.updatesController.add(
+      PrintJob(
+        id: 'j1',
+        documentName: 'Facture.pdf',
+        printerName: 'Accueil',
+        status: PrintJobStatus.failed,
+        receivedAt: DateTime(2026, 12, 10, 9),
+        maxAttempts: 3,
+        errorCode: ErrorCode.printFailed,
+        nextAttemptAt: DateTime(2026, 12, 10, 9, 0, 30),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Chờ in lại'), findsOneWidget);
+    expect(find.textContaining('In lại lúc 09:00:30 (lần 2/3)'), findsOneWidget);
+
+    await tester.tap(find.text('Huỷ in lại'));
+    await tester.pumpAndSettle();
+
+    expect(printJobs.cancelledRetries, ['j1']);
+    expect(find.text('Đã huỷ'), findsOneWidget);
+    expect(find.text('Huỷ in lại'), findsNothing);
+    expect(find.text('Đã huỷ in lại.'), findsOneWidget);
   });
 }

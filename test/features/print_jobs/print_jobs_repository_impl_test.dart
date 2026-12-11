@@ -69,6 +69,8 @@ void main() {
   late MemoryPrinterLog log;
   late List<String> pendingIds;
   late int? statusError;
+  late String? nextAttemptAt;
+  late List<String> cancelled;
   late List<Map<String, Object?>> reports;
   late List<PrintJob> updates;
   late PrintJobsRepositoryImpl repository;
@@ -81,11 +83,19 @@ void main() {
     log = MemoryPrinterLog();
     pendingIds = [];
     statusError = null;
+    nextAttemptAt = null;
+    cancelled = [];
     reports = [];
     final adapter = FakeHttpAdapter((options) {
-      if (options.method == 'POST') {
-        reports.add({'job': options.path.split('/')[2], ...options.data as Map<String, Object?>});
+      if (options.method == 'POST' && options.path.endsWith('/cancel')) {
+        cancelled.add(options.path.split('/')[2]);
         return statusError == null ? jsonBody(null, 204) : jsonBody({'error': 'X'}, statusError!);
+      }
+      if (options.method == 'POST') {
+        final report = options.data as Map<String, Object?>;
+        reports.add({'job': options.path.split('/')[2], ...report});
+        if (statusError != null) return jsonBody({'error': 'X'}, statusError!);
+        return report['status'] == 'failed' ? jsonBody({'nextAttemptAt': nextAttemptAt}) : jsonBody(null, 204);
       }
       if (options.path == '/jobs') {
         return jsonBody({
@@ -211,5 +221,63 @@ void main() {
     await untilDone(2);
 
     expect(pdfPrinter.printed, hasLength(2));
+  });
+
+  test('a failed job shows when Leaneo prints it again', () async {
+    pdfPrinter.error = const AppError(ErrorCode.printFailed);
+    nextAttemptAt = '2026-12-11T09:00:30Z';
+
+    jobCreated('j1');
+    await untilDone(1);
+
+    final job = updates.last;
+    expect((job.status, job.attempt, job.maxAttempts), (PrintJobStatus.failed, 1, 3));
+    expect(job.nextAttemptAt!.isAtSameMomentAs(DateTime.utc(2026, 12, 11, 9, 0, 30)), isTrue);
+    expect(job.isRetryScheduled, isTrue);
+  });
+
+  test('no retry shown after the last attempt', () async {
+    pdfPrinter.error = const AppError(ErrorCode.printFailed);
+
+    jobCreated('j1');
+    await untilDone(1);
+
+    expect(updates.last.isRetryScheduled, isFalse);
+  });
+
+  test('cancelling a retry cancels the job in Leaneo and shows it cancelled', () async {
+    final job = PrintJob(
+      id: 'j1',
+      documentName: 'Facture j1.pdf',
+      printerName: 'Accueil',
+      status: PrintJobStatus.failed,
+      receivedAt: DateTime(2026, 12, 11, 9),
+      errorCode: ErrorCode.printFailed,
+      nextAttemptAt: DateTime(2026, 12, 11, 9, 0, 30),
+    );
+
+    await repository.cancelRetry(job);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cancelled, ['j1']);
+    expect(updates.single, job.copyWith(status: PrintJobStatus.cancelled, errorCode: ErrorCode.printFailed));
+  });
+
+  test('a retry that already started cannot be cancelled', () async {
+    statusError = 409;
+    final job = PrintJob(
+      id: 'j1',
+      documentName: 'Facture j1.pdf',
+      printerName: 'Accueil',
+      status: PrintJobStatus.failed,
+      receivedAt: DateTime(2026, 12, 11, 9),
+      nextAttemptAt: DateTime(2026, 12, 11, 9, 0, 30),
+    );
+
+    await expectLater(
+      repository.cancelRetry(job),
+      throwsA(isA<AppError>().having((e) => e.code, 'code', ErrorCode.jobNotCancellable)),
+    );
+    expect(updates, isEmpty);
   });
 }

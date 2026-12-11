@@ -51,7 +51,7 @@ const mercureSubscribers = new Map();
 const mercureHistory = [];
 
 /** Status: pending → printing → printed / failed (retried while attempt < maxAttempts) / cancelled.
- * @type {Map<string, {id: string, connectId: string, documentName: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string, attempt: number, maxAttempts: number, errorCode: string | null, retryTimer: NodeJS.Timeout | null}>} */
+ * @type {Map<string, {id: string, connectId: string, documentName: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string, attempt: number, maxAttempts: number, errorCode: string | null, nextAttemptAt: string | null, retryTimer: NodeJS.Timeout | null}>} */
 const jobs = new Map();
 
 /** Per Connect, printers by id. @type {Map<string, Map<string, {id: string, windowsName: string, status: string, displayName: string, enabled: boolean, updatedAt: string}>>} */
@@ -424,25 +424,44 @@ app.post('/api/connect/jobs/:jobId/status', requireBearerToken, (req, res) => {
   job.status = status;
   job.errorCode = errorCode ?? null;
   console.log(`  job ${job.id} -> ${status}${errorCode ? ` (${errorCode}${message ? `: ${message}` : ''})` : ''}`);
-  if (status === 'failed') scheduleJobRetry(job);
+  if (status !== 'failed') return res.status(204).send();
+  // The Connect shows when the job is printed again, and can cancel it (POST /jobs/:jobId/cancel).
+  return res.json({ nextAttemptAt: scheduleJobRetry(job) });
+});
+
+// PrintJobsService.cancel — the Connect cancels a job, e.g. a scheduled retry. 409 once it is printing or printed.
+app.post('/api/connect/jobs/:jobId/cancel', requireBearerToken, (req, res) => {
+  const job = jobs.get(req.params.jobId);
+  if (!job || job.connectId !== req.connectId) {
+    return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
+  }
+  if (job.status === 'printing' || job.status === 'printed') {
+    return errorResponse(res, 409, 'JOB_NOT_CANCELLABLE', `The job is ${job.status}.`);
+  }
+  cancelJob(job);
   return res.status(204).send();
 });
 
 // Leaneo retries a failed job (spec §4.2): back to pending and pushed again, up to JOB_MAX_ATTEMPTS attempts.
+// Returns when (ISO), or null after the last attempt.
 function scheduleJobRetry(job) {
   if (job.attempt >= job.maxAttempts) {
     console.log(`  job ${job.id} failed for good after ${job.attempt} attempts`);
-    return;
+    job.nextAttemptAt = null;
+    return null;
   }
   const delay = JOB_RETRY_DELAYS_MS[job.attempt - 1] ?? JOB_RETRY_DELAYS_MS.at(-1);
   console.log(`  job ${job.id} retried in ${delay / 1000} s`);
+  job.nextAttemptAt = new Date(Date.now() + delay).toISOString();
   job.retryTimer = setTimeout(() => {
     job.retryTimer = null;
+    job.nextAttemptAt = null;
     if (job.status !== 'failed') return;
     job.attempt += 1;
     job.status = 'pending';
     publishMercure(job.connectId, 'job.created', { jobId: job.id });
   }, delay);
+  return job.nextAttemptAt;
 }
 
 // ---------------------------------------------------------------------------
@@ -599,6 +618,7 @@ app.post('/mock/jobs', (req, res) => {
     attempt: 1,
     maxAttempts: JOB_MAX_ATTEMPTS,
     errorCode: null,
+    nextAttemptAt: null,
     retryTimer: null,
   };
   jobs.set(id, job);
@@ -613,10 +633,17 @@ app.post('/mock/jobs/:jobId/cancel', (req, res) => {
   if (!job) {
     return errorResponse(res, 404, 'JOB_NOT_FOUND', 'No such job.');
   }
-  clearTimeout(job.retryTimer);
-  job.status = 'cancelled';
+  cancelJob(job);
   return res.json(publicJob(job));
 });
+
+function cancelJob(job) {
+  clearTimeout(job.retryTimer);
+  job.retryTimer = null;
+  job.nextAttemptAt = null;
+  job.status = 'cancelled';
+  console.log(`  job ${job.id} cancelled`);
+}
 
 function publicJob(job) {
   const { retryTimer, ...rest } = job;

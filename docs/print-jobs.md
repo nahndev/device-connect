@@ -22,6 +22,10 @@ The main window shows the 20 most recent jobs.
 - `PdfDownloader`: own Dio (signed link, maybe another host, no Bearer), SHA-256 with `crypto` → `downloadFailed` / `checksumMismatch`.
 - Printing through `PdfPrinter` (`lib/core/printing/`), shared with the printers' test page: `WindowsCoreException` → `printerNotFound` / `printFailed`.
 - Each finished job adds a `PrinterLogKind.job` entry to the printer's log; `PrintJobsBloc` shows the `maxRecentJobs` latest.
-- Retries (now, +30 s, +2 min) are Leaneo's: it sends `job.created` again.
+- Retries (now, +30 s, +2 min) are Leaneo's: it sends `job.created` again. Its answer to `failed` gives
+  `nextAttemptAt` (null after the last attempt), kept on `PrintJob` with `attempt` / `maxAttempts` from the detail.
+- Scheduled retry in the UI: badge **Chờ in lại**, "In lại lúc HH:mm:ss (lần n/m)" and **Huỷ in lại**
+  (`PrintJobRetryCancelled` → `PrintJobsRepository.cancelRetry` → `POST /jobs/{id}/cancel`). The job then shows
+  *Đã huỷ*; 409 (`ErrorCode.jobNotCancellable`) = the retry already started, shown in a SnackBar.
 - Mock dashboard: create a job for a printer, cancel it, see attempts and error codes.
 - To check on Windows: real printing (`wc_print_pdf`) end to end.

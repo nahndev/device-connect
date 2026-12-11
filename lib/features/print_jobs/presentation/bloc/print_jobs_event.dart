@@ -21,3 +21,13 @@ final class PrintJobUpdated extends PrintJobsEvent {
   @override
   List<Object?> get props => [job];
 }
+
+/// The user cancels the retry Leaneo scheduled for a failed job.
+final class PrintJobRetryCancelled extends PrintJobsEvent {
+  const PrintJobRetryCancelled(this.job);
+
+  final PrintJob job;
+
+  @override
+  List<Object?> get props => [job];
+}

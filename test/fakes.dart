@@ -14,6 +14,7 @@ import 'package:device_connect/features/connection/domain/connection_status.dart
 import 'package:device_connect/features/diagnostics/domain/diagnostics_repository.dart';
 import 'package:device_connect/features/pairing/domain/pairing_repository.dart';
 import 'package:device_connect/features/print_jobs/domain/print_job.dart';
+import 'package:device_connect/features/print_jobs/domain/print_job_status.dart';
 import 'package:device_connect/features/print_jobs/domain/print_jobs_repository.dart';
 import 'package:device_connect/features/printers/domain/printer.dart';
 import 'package:device_connect/features/printers/domain/printers_repository.dart';
@@ -227,8 +228,18 @@ class FakePrintJobsRepository implements PrintJobsRepository {
   @override
   Stream<PrintJob> get updates => updatesController.stream;
 
+  final cancelledRetries = <String>[];
+  AppError? cancelRetryError;
+
   @override
   void start() => isStarted = true;
+
+  @override
+  Future<void> cancelRetry(PrintJob job) async {
+    if (cancelRetryError case final error?) throw error;
+    cancelledRetries.add(job.id);
+    updatesController.add(job.copyWith(status: PrintJobStatus.cancelled, errorCode: job.errorCode));
+  }
 
   @override
   Future<void> dispose() => updatesController.close();

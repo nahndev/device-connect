@@ -22,7 +22,8 @@ Lỗi luôn có dạng `{error, message}` (riêng `/token` theo OAuth: `error` l
 | `DeviceService.unpair` POST `/unpair` (**mới**) | Bearer | 204 |
 | `PrintJobsService.pendingJobIds` GET `/jobs?status=pending` (**mới**) | Bearer | `{jobs:[{id}]}` |
 | `PrintJobsService.jobDetail` GET `/jobs/{jobId}` | Bearer | `{id, documentName, printerId, printerName, fileUrl, sha256, attempt, maxAttempts}` |
-| `PrintJobsService.reportStatus` POST `/jobs/{jobId}/status` | `{status: printing\|printed\|failed, errorCode?, message?}` | 204. 409 nếu job đã bị huỷ |
+| `PrintJobsService.reportStatus` POST `/jobs/{jobId}/status` | `{status: printing\|printed\|failed, errorCode?, message?}` | 204; riêng `failed` trả 200 `{nextAttemptAt}` (ISO, `null` sau lần thử cuối). 409 nếu job đã bị huỷ |
+| `PrintJobsService.cancel` POST `/jobs/{jobId}/cancel` (**mới**) | Bearer | 204, Leaneo không in lại job nữa. 409 `JOB_NOT_CANCELLABLE` khi job đang in hoặc đã in |
 | `PrintersService.sync` POST `/printers/sync` | `{full, printers:[{id, windowsName, status, displayName?, enabled?}]}`. Chỉ gửi `displayName`/`enabled` khi đổi ở máy | `{printers:[{id, displayName, enabled}]}`. Server giữ thay đổi sau cùng |
 | Mercure `MERCURE_HUB_URL` GET SSE | `?topic=/connect/{connectId}`, Bearer `mercure_token`, `Last-Event-ID` | `job.created` mang `{jobId}`; `printer.config_changed` mang `{printers:[...]}` hoặc `{command: refresh\|testPage, printerId}` |
 | `SERVER_CONNECT_PAGE_URL` (web) | `?client_id&redirect_uri&scope&state&code_challenge&code_challenge_method=S256` | Trang chọn site, rồi chuyển về `leaneo-connect:/auth?code&state` |
