@@ -95,13 +95,46 @@
   .empty { color: var(--muted); font-style: italic; }
   .status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .status-row h2 { margin: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.small { padding: 4px 9px; font-size: 12px; }
+  button.danger { border-color: #c0392b; background: #c0392b; }
+  button.danger.secondary { background: transparent; color: #c0392b; }
+  input, select {
+    font: inherit;
+    font-size: 13px;
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  input.name { width: 160px; }
+  .mono { font-family: "SF Mono", Consolas, monospace; font-size: 12px; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  #toast {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text);
+    color: var(--bg);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
 </style>
 </head>
 <body>
 <main>
   <div>
     <h1>Device Connect — Mock server</h1>
-    <p class="sub">Giả lập API backend (<code>SERVER_API_URL=http://localhost:8000/api/connect</code>) để chạy app ở local. Không phải backend thật.</p>
+    <p class="sub">Giả lập Leaneo (<code>SERVER_API_URL=http://localhost:8000/api/connect</code>) và hub Mercure (cổng 51338) để chạy app ở local. Không phải backend thật; state chỉ nằm trong RAM.</p>
   </div>
 
   <section class="card">
@@ -111,156 +144,310 @@
       <div class="code-meta" id="code-meta">Đang tải…</div>
       <button id="btn-new-code">Tạo mã mới</button>
     </div>
+    <p class="muted" style="margin:12px 0 0;font-size:13px">
+      Nhập mã này ở màn ghép nối của app (hiệu lực 15 phút, dùng một lần). Hoặc bấm <b>Kết nối với Leaneo qua trình duyệt</b> trong app: trình duyệt mở trang chọn site của mock, bấm <b>Kết nối</b> để quay về app.
+      Mã lỗi cố định: <code>000000000</code> 429, <code>111111111</code> 404, <code>222222222</code> 410, <code>333333333</code> 409.
+    </p>
   </section>
 
   <section class="card">
-    <h2>Hướng dẫn sử dụng</h2>
-    <ol>
-      <li>Trong thư mục <code>mock/</code>: <code>npm install</code> rồi <code>npm start</code> (cổng 8000).</li>
-      <li><code>config/local.env</code> đã trỏ sẵn tới server này, chạy app bằng <code>flutter run -d windows --dart-define-from-file=config/local.env</code>.</li>
-      <li>Ở màn hình ghép nối, nhập <b>mã ghép nối</b> hiển thị phía trên (hiệu lực 15 phút, dùng một lần).</li>
-      <li>Muốn mã khác, bấm <b>Tạo mã mới</b> — mã cũ hết hiệu lực ngay.</li>
-      <li>Để test các màn hình lỗi, nhập một trong các mã cố định bên dưới thay vì mã thật.</li>
-      <li>Chưa có Mercure thật nên job không tự đẩy xuống — dùng <code>POST /mock/jobs</code> (body <code>{ "connectId": "..." }</code>) để tạo job giả, sau đó gọi <code>GET /api/connect/jobs/:jobId</code> bằng token đã lấy.</li>
-      <li>Xem toàn bộ state hiện có tại <a href="/mock/state">/mock/state</a>. Xoá sạch bằng <code>POST /mock/reset</code>.</li>
-    </ol>
-    <h2 style="margin-top:16px">Mã test lỗi cố định</h2>
-    <table>
-      <tr><th>Mã</th><th>Kết quả</th></tr>
-      <tr><td><code>000000000</code></td><td>429 — vượt giới hạn thử (RATE_LIMITED)</td></tr>
-      <tr><td><code>111111111</code></td><td>404 — mã không tồn tại (INVALID_PAIRING_CODE)</td></tr>
-      <tr><td><code>222222222</code></td><td>410 — mã đã hết hạn (PAIRING_CODE_EXPIRED)</td></tr>
-      <tr><td><code>333333333</code></td><td>409 — mã đã được dùng (PAIRING_CODE_ALREADY_USED)</td></tr>
-    </table>
-  </section>
-
-  <section class="card">
-    <h2>Danh sách endpoint</h2>
-    <table>
-      <tr><th>Method</th><th>Path</th><th>Mô tả</th><th>Auth</th></tr>
-      <tr><td><span class="pill get">GET</span></td><td><code>/</code></td><td>Trang này (diagnostics check dùng HEAD vào đây)</td><td>—</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/pair</code></td><td>Ghép nối bằng mã + đăng ký thiết bị → trả <code>connectId</code></td><td>—</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/token</code></td><td>Đổi <code>connectId</code> lấy access token 15 phút</td><td>—</td></tr>
-      <tr><td><span class="pill get">GET</span></td><td><code>/api/connect/jobs/:jobId</code></td><td>Chi tiết job: máy in, link PDF, SHA-256</td><td>Bearer</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/jobs/:jobId/status</code></td><td>Báo kết quả in (printed/failed/cancelled)</td><td>Bearer</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/api/connect/printers/sync</code></td><td>Đồng bộ danh sách máy in</td><td>Bearer</td></tr>
-      <tr><td><span class="pill get">GET</span></td><td><code>/files/:jobId.pdf</code></td><td>File PDF mẫu cho job đó</td><td>—</td></tr>
-      <tr><td colspan="4" class="muted" style="padding-top:12px">Tiện ích riêng của mock (không thuộc API thật)</td></tr>
-      <tr><td><span class="pill get">GET</span></td><td><code>/mock/pairing-codes/current</code></td><td>Mã ghép nối đang hiệu lực</td><td>—</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/mock/pairing-codes</code></td><td>Tạo mã ghép nối mới</td><td>—</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/mock/jobs</code></td><td>Tạo job giả cho một <code>connectId</code> đã ghép nối</td><td>—</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/mock/devices/:connectId/revoke</code></td><td>Giả lập huỷ ghép nối thiết bị</td><td>—</td></tr>
-      <tr><td><span class="pill get">GET</span></td><td><code>/mock/state</code></td><td>Xem toàn bộ state trong RAM</td><td>—</td></tr>
-      <tr><td><span class="pill post">POST</span></td><td><code>/mock/reset</code></td><td>Xoá sạch state (devices, jobs, mã)</td><td>—</td></tr>
+    <div class="status-row">
+      <h2>Thiết bị</h2>
+      <div class="actions">
+        <button class="secondary small" id="btn-refresh">Tải lại</button>
+        <button class="danger secondary small" id="btn-reset">Reset mock</button>
+      </div>
+    </div>
+    <table id="devices-table">
+      <thead><tr><th>Connect</th><th>Khách hàng / site</th><th>Mercure</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody></tbody>
     </table>
   </section>
 
   <section class="card">
     <div class="status-row">
-      <h2>Trạng thái hiện tại</h2>
-      <button class="secondary" id="btn-refresh">Làm mới</button>
+      <h2>Máy in <span class="muted" id="printers-device"></span></h2>
+      <button class="secondary small" id="btn-printers-refresh" title="Gửi printer.config_changed {command: refresh}">Yêu cầu app làm mới</button>
     </div>
-    <p class="muted" style="margin:0 0 10px">Thiết bị đã ghép nối</p>
-    <table id="devices-table">
-      <tr><th>connectId</th><th>Tên máy</th><th>Khách hàng / site</th><th>Trạng thái</th></tr>
-    </table>
-    <p class="muted" style="margin:16px 0 10px">Job gần đây</p>
-    <table id="jobs-table">
-      <tr><th>id</th><th>Máy in</th><th>Trạng thái</th><th>Tạo lúc</th></tr>
+    <table id="printers-table">
+      <thead><tr><th>Tên hiển thị</th><th>Tên Windows</th><th>Trạng thái</th><th>Bật</th><th></th></tr></thead>
+      <tbody></tbody>
     </table>
   </section>
+
+  <section class="card">
+    <h2>Job</h2>
+    <form class="row" id="job-form" style="margin-bottom:14px">
+      <select id="job-printer"></select>
+      <input id="job-document" value="Facture.pdf" placeholder="Tên tài liệu" />
+      <button type="submit">Tạo job</button>
+    </form>
+    <table id="jobs-table">
+      <thead><tr><th>Tài liệu</th><th>Máy in</th><th>Trạng thái</th><th>Lần</th><th>Tạo lúc</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Gợi ý</h2>
+    <ul>
+      <li>Chạy mock: <code>pnpm install && pnpm start</code> trong <code>mock/</code> (<code>MOCK_FAST_RETRY=1</code> để job lỗi được gửi lại sau 3 s, 6 s thay vì 30 s, 2 phút).</li>
+      <li>Chạy app: <code>flutter run -d windows --dart-define-from-file=config/local.env</code>.</li>
+      <li><b>Thu hồi</b> một thiết bị: app quay về màn ghép nối. Tắt rồi bật lại mock: app kết nối lại và lấy bù các job đang chờ (state trong RAM mất, nên phải ghép nối lại).</li>
+      <li>Toàn bộ state: <a href="/mock/state">/mock/state</a>. Danh sách endpoint: <code>mock/README.md</code>.</li>
+    </ul>
+  </section>
 </main>
+<div id="toast"></div>
 
 <script>
-  const codeValueEl = document.getElementById('code-value');
-  const codeMetaEl = document.getElementById('code-meta');
+  const $ = (id) => document.getElementById(id);
+  let state = { devices: [], jobs: [], printersByDevice: {} };
+  let selectedConnectId = null;
   let expiresAtMs = null;
   let countdownTimer = null;
 
-  function formatCountdown(ms) {
-    if (ms <= 0) return 'đã hết hạn';
-    const totalSeconds = Math.floor(ms / 1000);
-    const mm = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
-    const ss = String(totalSeconds % 60).padStart(2, '0');
-    return `còn hiệu lực ${mm}:${ss}`;
+  const JOB_STATUS = {
+    pending: '⏳ chờ in',
+    printing: '🖨️ đang in',
+    printed: '<span class="ok">✔ đã in</span>',
+    failed: '<span class="warn">✖ lỗi</span>',
+    cancelled: '⊘ đã huỷ',
+  };
+  const PRINTER_STATUS = { ready: '🟢 sẵn sàng', offline: '⚪ offline', error: '🔴 lỗi', notFound: '⚫ không thấy' };
+
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   }
 
-  function tickCountdown() {
-    if (!expiresAtMs) return;
-    const remaining = expiresAtMs - Date.now();
-    codeMetaEl.textContent = formatCountdown(remaining);
-    if (remaining <= 0) {
-      clearInterval(countdownTimer);
-      loadCurrentCode();
+  function toast(message) {
+    const el = $('toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  async function call(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(`${res.status} ${data.error ?? ''}: ${data.message ?? ''}`);
+      throw new Error(data.message);
     }
+    return data;
   }
 
-  async function loadCurrentCode() {
-    const res = await fetch('/mock/pairing-codes/current');
-    const data = await res.json();
+  // --- Pairing code -------------------------------------------------------
+
+  function showCode(data) {
     if (countdownTimer) clearInterval(countdownTimer);
-    if (!data.code) {
-      codeValueEl.textContent = '—';
-      codeMetaEl.textContent = 'Chưa có mã, bấm "Tạo mã mới".';
+    if (!data?.code) {
+      $('code-value').textContent = '—';
+      $('code-meta').textContent = 'Chưa có mã, bấm "Tạo mã mới".';
       expiresAtMs = null;
       return;
     }
-    codeValueEl.textContent = data.formatted;
+    $('code-value').textContent = data.formatted;
     expiresAtMs = new Date(data.expiresAt).getTime();
     tickCountdown();
     countdownTimer = setInterval(tickCountdown, 1000);
   }
 
-  async function createNewCode() {
-    const res = await fetch('/mock/pairing-codes', { method: 'POST' });
-    const data = await res.json();
-    codeValueEl.textContent = data.formatted;
-    expiresAtMs = new Date(data.expiresAt).getTime();
-    if (countdownTimer) clearInterval(countdownTimer);
-    tickCountdown();
-    countdownTimer = setInterval(tickCountdown, 1000);
-    loadState();
+  function tickCountdown() {
+    const remaining = expiresAtMs - Date.now();
+    if (remaining <= 0) {
+      clearInterval(countdownTimer);
+      $('code-meta').textContent = 'đã hết hạn';
+      return;
+    }
+    const seconds = Math.floor(remaining / 1000);
+    $('code-meta').textContent = `còn hiệu lực ${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
-  function row(cells) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = cells.map((c) => `<td>${c}</td>`).join('');
-    return tr;
-  }
+  // --- State ----------------------------------------------------------------
 
   async function loadState() {
-    const res = await fetch('/mock/state');
-    const data = await res.json();
-
-    const devicesTable = document.getElementById('devices-table');
-    devicesTable.querySelectorAll('tr:not(:first-child)').forEach((tr) => tr.remove());
-    if (data.devices.length === 0) {
-      devicesTable.appendChild(row(['<span class="empty">chưa có thiết bị nào</span>', '', '', '']));
-    } else {
-      data.devices.forEach((d) => {
-        devicesTable.appendChild(
-          row([d.connectId, d.deviceName, `${d.customerName} / ${d.siteName}`, d.revoked ? '🔴 đã huỷ' : '🟢 đang hoạt động']),
-        );
-      });
+    state = await call('GET', '/mock/state');
+    if (state.currentPairingCode?.code !== undefined && $('code-value').textContent !== state.currentPairingCode.formatted) {
+      showCode(state.currentPairingCode);
     }
-
-    const jobsTable = document.getElementById('jobs-table');
-    jobsTable.querySelectorAll('tr:not(:first-child)').forEach((tr) => tr.remove());
-    if (data.jobs.length === 0) {
-      jobsTable.appendChild(row(['<span class="empty">chưa có job nào</span>', '', '', '']));
-    } else {
-      data.jobs.forEach((j) => {
-        jobsTable.appendChild(row([j.id, j.printerName, j.status, new Date(j.createdAt).toLocaleTimeString('vi-VN')]));
-      });
+    const active = state.devices.filter((d) => !d.revoked);
+    if (!state.devices.some((d) => d.connectId === selectedConnectId)) {
+      selectedConnectId = (active.at(-1) ?? state.devices.at(-1))?.connectId ?? null;
     }
+    renderDevices();
+    renderPrinters();
+    renderJobs();
   }
 
-  document.getElementById('btn-new-code').addEventListener('click', createNewCode);
-  document.getElementById('btn-refresh').addEventListener('click', loadState);
+  function renderDevices() {
+    const tbody = $('devices-table').tBodies[0];
+    if (state.devices.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">Chưa có thiết bị nào. Ghép nối app bằng mã ở trên.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = state.devices
+      .map((d) => {
+        const selected = d.connectId === selectedConnectId;
+        const mercure = d.mercureStreams > 0 ? `<span class="ok">● ${d.mercureStreams} luồng</span>` : '<span class="muted">○ không</span>';
+        return `<tr>
+          <td><label><input type="radio" name="device" value="${esc(d.connectId)}" ${selected ? 'checked' : ''} />
+            <b>${esc(d.deviceName)}</b></label><br /><span class="mono muted">${esc(d.connectId)}</span></td>
+          <td>${esc(d.customerName)} / ${esc(d.siteName)}</td>
+          <td>${mercure}</td>
+          <td>${d.revoked ? '🔴 đã huỷ ghép nối' : '🟢 đang ghép nối'}</td>
+          <td>${d.revoked ? '' : `<button class="danger secondary small" data-revoke="${esc(d.connectId)}">Thu hồi</button>`}</td>
+        </tr>`;
+      })
+      .join('');
+  }
 
-  loadCurrentCode();
+  function selectedPrinters() {
+    return state.printersByDevice[selectedConnectId] ?? [];
+  }
+
+  function renderPrinters() {
+    const device = state.devices.find((d) => d.connectId === selectedConnectId);
+    $('printers-device').textContent = device ? `— ${device.deviceName}` : '';
+    const tbody = $('printers-table').tBodies[0];
+    const printers = selectedPrinters();
+    const editing = document.activeElement?.closest?.('#printers-table');
+    if (editing) return; // do not overwrite a name being typed
+    if (printers.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">${device ? 'App chưa đồng bộ máy in nào.' : 'Chọn một thiết bị.'}</td></tr>`;
+    } else {
+      tbody.innerHTML = printers
+        .map(
+          (p) => `<tr>
+          <td><input class="name" value="${esc(p.displayName)}" data-name="${esc(p.id)}" /></td>
+          <td>${esc(p.windowsName)}</td>
+          <td>${PRINTER_STATUS[p.status] ?? esc(p.status)}</td>
+          <td><input type="checkbox" data-enabled="${esc(p.id)}" ${p.enabled ? 'checked' : ''} /></td>
+          <td class="actions">
+            <button class="secondary small" data-test-page="${esc(p.id)}">In thử</button>
+          </td>
+        </tr>`,
+        )
+        .join('');
+    }
+    const select = $('job-printer');
+    const current = select.value;
+    select.innerHTML = printers.length
+      ? printers.map((p) => `<option value="${esc(p.id)}">${esc(p.displayName)}${p.enabled ? '' : ' (tắt)'}</option>`).join('')
+      : '<option value="">(chưa có máy in)</option>';
+    if (printers.some((p) => p.id === current)) select.value = current;
+  }
+
+  function renderJobs() {
+    const tbody = $('jobs-table').tBodies[0];
+    const jobs = state.jobs.filter((j) => j.connectId === selectedConnectId).reverse();
+    if (jobs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">Chưa có job nào.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = jobs
+      .map((j) => {
+        const status = (JOB_STATUS[j.status] ?? esc(j.status)) + (j.errorCode ? `<br /><span class="mono muted">${esc(j.errorCode)}</span>` : '');
+        const cancellable = j.status === 'pending' || j.status === 'printing' || (j.status === 'failed' && j.attempt < j.maxAttempts);
+        return `<tr>
+          <td>${esc(j.documentName)}<br /><span class="mono muted">${esc(j.id)}</span></td>
+          <td>${esc(j.printerName)}</td>
+          <td>${status}</td>
+          <td>${j.attempt}/${j.maxAttempts}</td>
+          <td>${new Date(j.createdAt).toLocaleTimeString('vi-VN')}</td>
+          <td>${cancellable ? `<button class="danger secondary small" data-cancel="${esc(j.id)}">Huỷ</button>` : ''}</td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  // --- Actions --------------------------------------------------------------
+
+  $('btn-new-code').addEventListener('click', async () => showCode(await call('POST', '/mock/pairing-codes')));
+  $('btn-refresh').addEventListener('click', loadState);
+
+  $('btn-reset').addEventListener('click', async () => {
+    if (!confirm('Xoá toàn bộ thiết bị, máy in, job và mã ghép nối?')) return;
+    await call('POST', '/mock/reset');
+    selectedConnectId = null;
+    showCode(null);
+    toast('Đã reset mock');
+    loadState();
+  });
+
+  $('btn-printers-refresh').addEventListener('click', async () => {
+    if (!selectedConnectId) return toast('Chọn một thiết bị trước');
+    await call('POST', '/mock/printers/all/command', { connectId: selectedConnectId, command: 'refresh' });
+    toast('Đã gửi lệnh làm mới');
+    setTimeout(loadState, 1500);
+  });
+
+  $('devices-table').addEventListener('change', (event) => {
+    if (event.target.name !== 'device') return;
+    selectedConnectId = event.target.value;
+    renderDevices();
+    renderPrinters();
+    renderJobs();
+  });
+
+  $('devices-table').addEventListener('click', async (event) => {
+    const connectId = event.target.dataset.revoke;
+    if (!connectId || !confirm('Thu hồi thiết bị này? App sẽ quay về màn ghép nối.')) return;
+    await call('POST', `/mock/devices/${encodeURIComponent(connectId)}/revoke`);
+    toast('Đã thu hồi');
+    loadState();
+  });
+
+  $('printers-table').addEventListener('click', async (event) => {
+    const printerId = event.target.dataset.testPage;
+    if (!printerId) return;
+    await call('POST', `/mock/printers/${encodeURIComponent(printerId)}/command`, { connectId: selectedConnectId, command: 'testPage' });
+    toast('Đã gửi lệnh in thử');
+  });
+
+  $('printers-table').addEventListener('change', async (event) => {
+    const { name, enabled } = event.target.dataset;
+    if (name !== undefined) {
+      await call('POST', `/mock/printers/${encodeURIComponent(name)}`, { connectId: selectedConnectId, displayName: event.target.value.trim() });
+      toast('Đã đổi tên');
+    } else if (enabled !== undefined) {
+      await call('POST', `/mock/printers/${encodeURIComponent(enabled)}`, { connectId: selectedConnectId, enabled: event.target.checked });
+      toast(event.target.checked ? 'Đã bật máy in' : 'Đã tắt máy in');
+    } else {
+      return;
+    }
+    event.target.blur();
+    loadState();
+  });
+
+  $('printers-table').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.dataset.name !== undefined) event.target.blur();
+  });
+
+  $('jobs-table').addEventListener('click', async (event) => {
+    const jobId = event.target.dataset.cancel;
+    if (!jobId) return;
+    await call('POST', `/mock/jobs/${encodeURIComponent(jobId)}/cancel`);
+    toast('Đã huỷ job');
+    loadState();
+  });
+
+  $('job-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!selectedConnectId) return toast('Chọn một thiết bị trước');
+    const printerId = $('job-printer').value || undefined;
+    await call('POST', '/mock/jobs', { connectId: selectedConnectId, printerId, documentName: $('job-document').value.trim() || 'Sample.pdf' });
+    toast('Đã tạo job, đã đẩy job.created');
+    loadState();
+  });
+
   loadState();
-  setInterval(loadState, 5000);
+  setInterval(loadState, 3000);
 </script>
 </body>
 </html>

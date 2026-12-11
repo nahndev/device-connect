@@ -26,4 +26,6 @@ Tray menu: Open, Reconnect, Quit.
 - Revoked (`DEVICE_REVOKED` from `/token` or any API call via `TokenProvider.revocations`): loop stops, credentials and key deleted, `unpaired` → `PairingPage` shows "Leaneo Connect đã bị huỷ ghép nối."
 - Huỷ ghép nối: loop stops, `DeviceService.unpair` (best effort, logged if it fails), credentials and key deleted.
 - `ConnectionBloc` drives the repository (`ConnectionStarted`, `ConnectionPaired`, `ConnectionReconnectRequested`, `ConnectionUnpaired`) and mirrors `changes`; `ConnectionPanel` shows the error message when not connected.
-- To do: consume `events` / `connected` (steps 6, 7), auto start.
+- `events` feed the printers (`printer.config_changed`) and the print jobs (`job.created`); `connected` triggers a full printer sync and the pending jobs fetch.
+- Auto start at Windows login: see `docs/tray.md`.
+- To check on Windows: reconnection after the mock or the network goes down (spec A7).

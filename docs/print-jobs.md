@@ -23,3 +23,5 @@ The main window shows the 20 most recent jobs.
 - Printing through `PdfPrinter` (`lib/core/printing/`), shared with the printers' test page: `WindowsCoreException` → `printerNotFound` / `printFailed`.
 - Each finished job adds a `PrinterLogKind.job` entry to the printer's log; `PrintJobsBloc` shows the `maxRecentJobs` latest.
 - Retries (now, +30 s, +2 min) are Leaneo's: it sends `job.created` again.
+- Mock dashboard: create a job for a printer, cancel it, see attempts and error codes.
+- To check on Windows: real printing (`wc_print_pdf`) end to end.

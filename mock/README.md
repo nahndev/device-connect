@@ -12,13 +12,51 @@ pnpm install
 pnpm start      # or: pnpm dev (restarts on file change)
 ```
 
-Listens on `http://localhost:8000` (override with `PORT`).
+Listens on `http://localhost:8000` (override with `PORT`), Mercure hub on 51338 (`MERCURE_PORT`).
+`MOCK_FAST_RETRY=1` shortens the retry delays of failed jobs.
 
 Then run the app against it:
 
 ```
 flutter run -d windows --dart-define-from-file=config/local.env
 ```
+
+## API contract (shared by the mock and Leaneo)
+
+Errors are always `{error, message}` (except `/token`, which follows OAuth: `error` is a code such as
+`invalid_client` or `DEVICE_REVOKED`). `connectId` and `jobId` are UUIDs made by the server; `printerId` is a SHA-256
+(hex) made by the app. Paths are relative to `SERVER_API_URL` (prefix included, e.g.
+`https://www.leaneo.com/api/connect`). In the app they are called through `DeviceService`, `PrintJobsService` and
+`PrintersService`; topics and events live in `MercureContract`.
+
+| Endpoint | Request | Response |
+| --- | --- | --- |
+| POST `/pair` | `{code}` or `{authorizationCode, codeVerifier, redirectUri}`, plus `publicKey` (JWK) and `device: {name, windowsVersion, appVersion}` | 201 `{connectId, connectName, customerName, siteName, pairedAt}`. 400/404/409/410 bad code, 429 too many attempts |
+| POST `/token` | OAuth 2.0 form: `grant_type=client_credentials`, `client_id=<connectId>`, `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer`, `client_assertion=<ES256 JWT>` | `{access_token, token_type, expires_in, mercure_token}`. 401 `invalid_client`, or `DEVICE_REVOKED` |
+| POST `/unpair` | Bearer | 204 |
+| GET `/jobs?status=pending` | Bearer | `{jobs: [{id}]}` |
+| GET `/jobs/{jobId}` | Bearer | `{id, documentName, printerId, printerName, fileUrl, sha256, attempt, maxAttempts}` |
+| POST `/jobs/{jobId}/status` | Bearer, `{status: printing \| printed \| failed, errorCode?, message?}` | 204. 409 once the job is cancelled |
+| POST `/printers/sync` | Bearer, `{full, printers: [{id, windowsName, status, displayName?, enabled?}]}`; `displayName` / `enabled` only when changed on the Connect | `{printers: [{id, displayName, enabled}]}`; the last change wins |
+| Mercure GET SSE on `MERCURE_HUB_URL` | `?topic=/connect/{connectId}`, Bearer `mercure_token`, `Last-Event-ID` | `job.created` `{jobId}`; `printer.config_changed` `{printers: [...]}` or `{command: refresh \| testPage, printerId}` |
+| Web page `SERVER_CONNECT_PAGE_URL` | `?response_type=code&client_id&redirect_uri&scope&state&code_challenge&code_challenge_method=S256` | Site picker, then redirect to `leaneo-connect:/auth?code&state` (or `?error=access_denied&state`) |
+
+`client_assertion` JWT: header `{alg: ES256, typ: JWT}`; claims `iss` = `sub` = `connectId`, `aud` = the `/token` URL,
+`iat`, `exp` (60 s), `jti` (random; the server rejects a reused one). `mercure_token` is signed by Leaneo with the hub
+key, claim `mercure.subscribe = ['/connect/<connectId>']`.
+
+The mock checks less than Leaneo must: it does not verify the JWT signature, the `jti` or the hub token's signature.
+
+## Dashboard
+
+`http://localhost:8000/` (`public/index.html`), refreshed every 3 s:
+
+- current pairing code (new code on demand) and the fixed error codes;
+- devices with their open Mercure streams; **Thu hồi** revokes one;
+- printers of the selected device: rename / enable (pushes `printer.config_changed`), **In thử**, **Yêu cầu app làm
+  mới**;
+- jobs: create one for a printer (pushes `job.created`), see status, attempt and error code, **Huỷ**;
+- **Reset mock** clears everything.
 
 ## What it implements
 
@@ -63,7 +101,7 @@ Fixed pairing codes exercise error paths without a real server:
 Not part of the real API contract — only exist to drive scenarios a real
 Mercure push would normally trigger.
 
-- `GET /mock/state` — dump all in-memory devices, jobs, printers, tokens
+- `GET /mock/state` — dump all in-memory devices (with `mercureStreams`, open SSE streams), jobs, printers, tokens
 - `POST /mock/jobs` — create a job and push `job.created`; without `printerId` it targets the Connect's first
   synced printer
   ```json
@@ -75,7 +113,8 @@ Mercure push would normally trigger.
   ```json
   { "connectId": "…", "displayName": "Accueil", "enabled": false }
   ```
-- `POST /mock/printers/:printerId/command` — `{ "connectId": "…", "command": "refresh" | "testPage" }`
+- `POST /mock/printers/:printerId/command` — `{ "connectId": "…", "command": "refresh" | "testPage" }`; any
+  `printerId` works for `refresh`
 - `POST /mock/publish` — publish any Mercure event
   ```json
   { "connectId": "…", "type": "printer.config_changed", "data": { "command": "refresh", "printerId": "…" } }

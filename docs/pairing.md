@@ -28,4 +28,5 @@ Tokens at run time:
 - Done (code): `PairingBloc` normalizes and validates the code, then calls `PairingRepository.pairWithCode`: `DeviceKey.ensure` and `publicJwk` (`WindowsDeviceKey`, CNG via `windows_core` in an isolate), device info (`Platform.localHostname`, `Platform.operatingSystemVersion`, `AppConfig.appVersion`), `DeviceService.pair`, then `CredentialsStore.save`. Errors stay `AppError` (`invalidPairingCode`, `pairingRateLimited`, `noNetwork`, `deviceKeyFailed`, `serverError` for an incomplete response).
 - On success `PairingPage` sends `ConnectionPaired`; at startup `ConnectionBloc` reads the saved credentials (`ConnectionStarted`) and opens `HomePage` directly. Unpair clears the credentials.
 - Storage: `credentials.dat` in the app support folder, DPAPI-encrypted.
-- Browser flow: code done, needs a run on Windows (scheme registration, link forwarding to the running app).
+- Browser flow: `OAuthFlow` (PKCE S256, `state` check, 10 min wait, cancel), `PairingRepository.pairWithBrowser`; the mock serves the site picker.
+- To check on Windows: scheme registration, link forwarding to the running app, the MSIX `protocol_activation`.

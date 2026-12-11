@@ -1,6 +1,6 @@
 # Tasks — Leaneo Connect (Phần A) + mock API
 
-Đã có: khung UI và bloc cho pairing, connection, printers, print_jobs, tray, diagnostics. Còn thiếu: API thật, token, Mercure, đồng bộ máy in, nhận và in job, ghép nối qua trình duyệt, toàn bộ native `windows_core` (đang là stub).
+Trạng thái: đã xong code các bước 1 đến 10 và mock. Còn lại các phần chỉ chạy được trên Windows: bước 2b, các mục "Kiểm tra trên Windows" ở bước 8 và 9, và phần kiểm tra end-to-end bên dưới.
 
 Mỗi bước làm thành một commit, gồm code app, endpoint mock tương ứng, test và docs. Sau mỗi bước chạy:
 
@@ -163,9 +163,9 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 10. Dashboard mock và tài liệu
 
-- [ ] `mock/public/index.html`: xem thiết bị, máy in, job; tạo job; đổi tên / bật tắt máy in; gửi lệnh in thử / làm mới; revoke; reset.
-- [ ] `mock/README.md`: thêm hợp đồng API ở trên.
-- [ ] Cập nhật mục **Current state** trong `docs/*.md`.
+- [x] `mock/public/index.html`: xem thiết bị (kèm số luồng Mercure), máy in, job; tạo / huỷ job; đổi tên / bật tắt máy in; gửi lệnh in thử / làm mới; revoke; reset.
+- [x] `mock/README.md`: thêm hợp đồng API ở trên và phần dashboard.
+- [x] Cập nhật mục **Current state** trong `docs/*.md`.
 
 ## Kiểm tra end-to-end (trên Windows)
 

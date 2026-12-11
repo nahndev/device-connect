@@ -9,4 +9,4 @@
 ## Current state
 
 - Done: connection check.
-- To do: test page and per-printer log (A6).
+- Test page and per-printer log (also A6) live in the printers feature: `docs/printers.md`.

@@ -30,3 +30,5 @@ Enable / disable, refresh status, rename (display name only), test page, view lo
 - `PrinterLog` / `MemoryPrinterLog`: per printer, newest first, at most `maxPrinterLogLines` (`printers_constants.dart`); step 7 adds job entries.
 - UI: `PrintersBloc` follows `PrintersRepository.printers`; menu **In thử** (spinner, then SnackBar with the result) and **Xem log** (`PrinterLogDialog` + `PrinterLogBloc`).
 - Settings are not persisted: after a restart the list shows Windows names until the first sync.
+- Mock dashboard: rename / enable from the Leaneo side, test page and refresh commands.
+- To check on Windows: real printer list and change notifications (`windows_core`).

@@ -559,7 +559,10 @@ app.get('/.well-known/mercure', mercureHub);
 
 app.get('/mock/state', (req, res) => {
   res.json({
-    devices: [...devices.values()],
+    devices: [...devices.values()].map((device) => ({
+      ...device,
+      mercureStreams: mercureSubscribers.get(device.connectId)?.size ?? 0,
+    })),
     jobs: [...jobs.values()].map(publicJob),
     printersByDevice: Object.fromEntries([...printersByDevice].map(([id, printers]) => [id, [...printers.values()]])),
     activeTokens: tokens.size,
