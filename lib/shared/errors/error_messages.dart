@@ -4,6 +4,8 @@ import '../../core/errors/error_codes.dart';
 String errorMessage(String code) => switch (code) {
   ErrorCode.invalidPairingCode => 'Mã không hợp lệ hoặc đã được dùng. Hãy xin mã mới từ quản trị viên Leaneo.',
   ErrorCode.pairingRateLimited => 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.',
+  ErrorCode.browserPairingFailed => 'Không ghép nối được qua trình duyệt. Hãy thử lại hoặc dùng mã ghép nối.',
+  ErrorCode.pairingCancelled => 'Đã huỷ ghép nối qua trình duyệt.',
   ErrorCode.noNetwork => 'Không kết nối được Internet. Kiểm tra mạng hoặc proxy.',
   ErrorCode.proxyBlocked => 'Proxy đang chặn kết nối tới Leaneo.',
   ErrorCode.invalidServerUrl => 'Sai địa chỉ máy chủ Leaneo.',

@@ -189,7 +189,8 @@ app.get('/api/status', (req, res) => {
 // ---------------------------------------------------------------------------
 
 app.post('/api/connect/pair', (req, res) => {
-  const { code, publicKey, device } = req.body ?? {};
+  const { code, authorizationCode, publicKey, device } = req.body ?? {};
+  if (authorizationCode !== undefined) return pairWithAuthorizationCode(req, res);
   const normalized = normalizePairingCode(code);
   const ip = req.ip;
 
@@ -224,12 +225,17 @@ app.post('/api/connect/pair', (req, res) => {
   entry.used = true;
   entry.usedAt = Date.now();
 
+  return registerDevice(res, { device, publicKey, siteName: MOCK_SITES[0] });
+});
+
+/** Stage 2 of §4.1, shared by both tickets: creates the Connect and returns its identity. */
+function registerDevice(res, { device, publicKey, siteName }) {
   const connectId = crypto.randomUUID();
   const record = {
     connectId,
     connectName: device?.name ?? 'Leaneo Connect',
     customerName: 'Demo Khach Hang',
-    siteName: 'Chi nhanh Ha Noi',
+    siteName,
     deviceName: device?.name ?? 'Unknown device',
     publicKey: publicKey ?? null,
     revoked: false,
@@ -245,7 +251,85 @@ app.post('/api/connect/pair', (req, res) => {
     siteName: record.siteName,
     pairedAt: record.pairedAt,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Browser pairing (spec §4.1, OAuth 2.0 authorization code + PKCE S256).
+// GET SERVER_CONNECT_PAGE_URL (/settings/printing/connect) shows the site picker; "Kết nối" redirects to
+// redirect_uri?code&state, "Huỷ" to redirect_uri?error=access_denied&state. The app then sends
+// {authorizationCode, codeVerifier, redirectUri} to /api/connect/pair, which checks the PKCE verifier.
+// ---------------------------------------------------------------------------
+
+const MOCK_SITES = ['Chi nhanh Ha Noi', 'Chi nhanh Ho Chi Minh'];
+const OAUTH_CLIENT_ID = 'leaneo-connect';
+const OAUTH_REDIRECT_URI = 'leaneo-connect:/auth';
+const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000;
+
+/** @type {Map<string, {codeChallenge: string, redirectUri: string, siteName: string, expiresAt: number, used: boolean}>} */
+const authorizationCodes = new Map();
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+app.get('/settings/printing/connect', (req, res) => {
+  const { client_id: clientId, redirect_uri: redirectUri, state, code_challenge: challenge } = req.query;
+  if (clientId !== OAUTH_CLIENT_ID || redirectUri !== OAUTH_REDIRECT_URI || !state || !challenge
+      || req.query.code_challenge_method !== 'S256' || req.query.response_type !== 'code') {
+    return res.status(400).type('text').send('Invalid authorization request (client_id, redirect_uri, state, S256 challenge).');
+  }
+  const hidden = ['redirect_uri', 'state', 'code_challenge']
+    .map((name) => `<input type="hidden" name="${name}" value="${escapeHtml(req.query[name])}">`)
+    .join('');
+  const options = MOCK_SITES.map((site) => `<option>${escapeHtml(site)}</option>`).join('');
+  res.type('html').send(`<!doctype html><meta charset="utf-8"><title>Kết nối Leaneo Connect</title>
+<body style="font-family: sans-serif; max-width: 420px; margin: 64px auto">
+<h2>Kết nối Leaneo Connect</h2>
+<p>Demo Khach Hang — chọn site sẽ nhận lệnh in trên máy tính này.</p>
+<form method="post">${hidden}
+  <p><select name="site" style="width: 100%; padding: 8px">${options}</select></p>
+  <button name="decision" value="allow" style="padding: 8px 16px">Kết nối</button>
+  <button name="decision" value="deny" style="padding: 8px 16px">Huỷ</button>
+</form></body>`);
 });
+
+app.post('/settings/printing/connect', (req, res) => {
+  const { redirect_uri: redirectUri, state, code_challenge: codeChallenge, site, decision } = req.body ?? {};
+  if (redirectUri !== OAUTH_REDIRECT_URI || !state || !codeChallenge) {
+    return res.status(400).type('text').send('Invalid form.');
+  }
+  const back = new URL(redirectUri);
+  back.searchParams.set('state', state);
+  if (decision !== 'allow') {
+    back.searchParams.set('error', 'access_denied');
+  } else {
+    const code = crypto.randomBytes(24).toString('base64url');
+    authorizationCodes.set(code, {
+      codeChallenge,
+      redirectUri,
+      siteName: MOCK_SITES.includes(site) ? site : MOCK_SITES[0],
+      expiresAt: Date.now() + AUTHORIZATION_CODE_TTL_MS,
+      used: false,
+    });
+    back.searchParams.set('code', code);
+  }
+  console.log(`  browser pairing: ${decision === 'allow' ? 'code issued' : 'denied'}, back to ${back.protocol}`);
+  return res.redirect(302, back.toString());
+});
+
+function pairWithAuthorizationCode(req, res) {
+  const { authorizationCode, codeVerifier, redirectUri, publicKey, device } = req.body ?? {};
+  const entry = authorizationCodes.get(authorizationCode);
+  if (!entry || entry.used || entry.expiresAt < Date.now() || entry.redirectUri !== redirectUri) {
+    return errorResponse(res, 400, 'INVALID_GRANT', 'Authorization code unknown, used, expired or for another redirect.');
+  }
+  const challenge = crypto.createHash('sha256').update(codeVerifier ?? '', 'ascii').digest('base64url');
+  if (challenge !== entry.codeChallenge) {
+    return errorResponse(res, 400, 'INVALID_GRANT', 'PKCE verifier does not match the challenge.');
+  }
+  entry.used = true;
+  return registerDevice(res, { device, publicKey, siteName: entry.siteName });
+}
 
 // ---------------------------------------------------------------------------
 // DeviceService.requestToken — /api/connect/token (spec §4.1). OAuth 2.0 form:
@@ -588,6 +672,7 @@ app.post('/mock/reset', (req, res) => {
   jobs.clear();
   printersByDevice.clear();
   pairingCodes.clear();
+  authorizationCodes.clear();
   pairingRateLimits.clear();
   currentPairingCode = null;
   return res.json({ ok: true });

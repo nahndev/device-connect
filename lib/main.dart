@@ -1,3 +1,4 @@
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:window_manager/window_manager.dart';
@@ -5,9 +6,14 @@ import 'package:window_manager/window_manager.dart';
 import 'app/app.dart';
 import 'app/app_bloc_observer.dart';
 import 'core/config/app_config.dart';
+import 'core/platform/url_scheme_registration.dart';
+import 'features/pairing/pairing_constants.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Created early so the link that launched the app is not missed.
+  AppLinks();
+  registerUrlSchemeForDevelopment(deepLinkScheme, description: 'Leaneo Connect');
   final config = AppConfig.fromEnvironment();
   assert(
     config.missingKeys.isEmpty,

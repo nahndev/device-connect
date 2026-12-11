@@ -143,16 +143,17 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 8. Ghép nối qua trình duyệt (OAuth + PKCE, §4.1)
 
-- [ ] `features/pairing/data/oauth_flow.dart`:
+- [x] `features/pairing/data/oauth_flow.dart`:
   - tạo PKCE S256 và `state`;
   - mở trình duyệt bằng `url_launcher`;
-  - nhận deep link bằng `app_links`, kiểm tra `state`;
+  - nhận deep link bằng `app_links`, kiểm tra `state` (chờ tối đa 10 phút, có nút **Huỷ**);
   - gọi `DeviceService.pair` với `authorizationCode` và `codeVerifier`.
-- [ ] Bật nút **Kết nối với Leaneo qua trình duyệt** trên `PairingPage`.
-- [ ] Windows: đăng ký scheme `leaneo-connect` trong HKCU khi chạy dev (`win32_registry`); thêm `protocol_activation` vào `msix_config`.
-- [ ] `windows/runner/main.cpp`: nếu app đã chạy thì chuyển link sang instance đó (đoạn code mẫu của app_links, tìm theo tiêu đề cửa sổ "Leaneo Connect").
-- [ ] Mock: trang `/settings/printing/connect` (chọn site, nút Kết nối, redirect kèm code); `/api/connect/pair` kiểm tra PKCE.
-- [ ] Test: PKCE, kiểm tra `state`.
+- [x] Bật nút **Kết nối với Leaneo qua trình duyệt** trên `PairingPage`.
+- [x] Windows: đăng ký scheme `leaneo-connect` trong HKCU khi chạy dev (`win32_registry`); thêm `msix_config` (chưa có) với `protocol_activation`; identity của Store điền khi có tài khoản Partner Center.
+- [x] `windows/runner/main.cpp`: `SendAppLinkToInstance()` của app_links 7.2 (tìm instance theo đường dẫn exe, không theo tiêu đề): lần chạy thứ hai chuyển link sang app đang chạy rồi thoát, nên app chỉ có một instance.
+- [x] Mock: trang `/settings/printing/connect` (chọn site, nút Kết nối, redirect kèm code); `/api/connect/pair` kiểm tra PKCE.
+- [x] Test: PKCE (ví dụ RFC 7636), URL mở trình duyệt, kiểm tra `state`, huỷ / lỗi, bloc, widget.
+- [ ] Chạy thử trên Windows: đăng ký scheme HKCU, trình duyệt mở lại app đang chạy, ghép nối với mock (bước 2b).
 
 ## 9. Tự khởi động (A7)
 

@@ -15,3 +15,12 @@ final class PairingCodeSubmitted extends PairingEvent {
   @override
   List<Object?> get props => [code];
 }
+
+/// Pairs through the Leaneo web page in the browser (OAuth + PKCE).
+final class PairingBrowserRequested extends PairingEvent {
+  const PairingBrowserRequested();
+}
+
+final class PairingBrowserCancelled extends PairingEvent {
+  const PairingBrowserCancelled();
+}

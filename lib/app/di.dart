@@ -1,5 +1,7 @@
+import 'package:app_links/app_links.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/auth/device_key.dart';
 import '../core/auth/token_provider.dart';
@@ -17,6 +19,7 @@ import '../features/connection/domain/connection_repository.dart';
 import '../features/connection/presentation/bloc/connection_bloc.dart';
 import '../features/diagnostics/data/diagnostics_repository_impl.dart';
 import '../features/diagnostics/domain/diagnostics_repository.dart';
+import '../features/pairing/data/oauth_flow.dart';
 import '../features/pairing/data/pairing_repository_impl.dart';
 import '../features/pairing/domain/pairing_repository.dart';
 import '../features/print_jobs/data/pdf_downloader.dart';
@@ -94,6 +97,11 @@ class AppDependencies extends StatelessWidget {
               context.read<DeviceService>(),
               context.read<DeviceKey>(),
               context.read<CredentialsStore>(),
+              OAuthFlow(
+                config,
+                links: AppLinks().uriLinkStream,
+                launch: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+              ),
               appVersion: config.appVersion,
             ),
       ),

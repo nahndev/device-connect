@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:device_connect/core/errors/app_error.dart';
 import 'package:device_connect/core/errors/error_codes.dart';
 import 'package:device_connect/core/network/services/device_service.dart';
+import 'package:device_connect/features/pairing/data/oauth_flow.dart';
 import 'package:device_connect/features/pairing/data/pairing_repository_impl.dart';
 
 import '../../fake_http_adapter.dart';
 import '../../fakes.dart';
+import '../../helpers.dart';
 
 Matcher _throwsCode(String code) => throwsA(isA<AppError>().having((e) => e.code, 'code', code));
 
@@ -18,10 +22,25 @@ void main() {
     store = FakeCredentialsStore();
   });
 
+  late StreamController<Uri> links;
+
+  setUp(() => links = StreamController<Uri>.broadcast());
+
   PairingRepositoryImpl repository(FakeHttpAdapter adapter) => PairingRepositoryImpl(
     DeviceService(fakeApiClient(adapter)),
     key,
     store,
+    OAuthFlow(
+      testConfig(),
+      links: links.stream,
+      launch: (url) async {
+        // The browser comes back with a code for the state it was given.
+        scheduleMicrotask(
+          () => links.add(Uri.parse('leaneo-connect:/auth?code=auth-1&state=${url.queryParameters['state']}')),
+        );
+        return true;
+      },
+    ),
     appVersion: '0.1.0',
     deviceName: 'PC-ACCUEIL',
     windowsVersion: 'Windows 11',
@@ -62,5 +81,19 @@ void main() {
 
     await expectLater(repository(adapter).pairWithCode('ABCDEF123'), _throwsCode(ErrorCode.deviceKeyFailed));
     expect(adapter.requests, isEmpty);
+  });
+
+  test('pairs through the browser with the authorization code and PKCE verifier', () async {
+    final adapter = FakeHttpAdapter((_) => jsonBody({...testCredentials.toJson(), 'pairedAt': '2026-12-11'}, 201));
+
+    expect(await repository(adapter).pairWithBrowser(), testCredentials);
+
+    final data = adapter.requests.single.data as Map<String, Object?>;
+    expect(data['authorizationCode'], 'auth-1');
+    expect(data['redirectUri'], 'leaneo-connect:/auth');
+    expect(data['codeVerifier'], isA<String>().having((v) => v.length, 'length', 43));
+    expect(data, contains('publicKey'));
+    expect(data, isNot(contains('code')));
+    expect(store.credentials, testCredentials);
   });
 }

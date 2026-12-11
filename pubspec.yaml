@@ -39,6 +39,9 @@ dependencies:
   window_manager: ^0.5.2
   path_provider: ^2.1.6
   crypto: ^3.0.8
+  url_launcher: ^6.3.2
+  app_links: ^7.2.1
+  win32_registry: ^2.1.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -96,3 +99,10 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# MSIX package (`dart run msix:create`, Windows only). Store identity (identity_name, publisher,
+# publisher_display_name) comes from Partner Center when the Store listing exists.
+msix_config:
+  display_name: Leaneo Connect
+  # Browser pairing returns to leaneo-connect:/auth (spec §4.1); unpackaged runs register it in HKCU instead.
+  protocol_activation: leaneo-connect

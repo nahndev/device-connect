@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:device_connect/core/auth/device_key.dart';
 import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/core/errors/error_codes.dart';
 import 'package:device_connect/core/network/mercure/mercure_event.dart';
 import 'package:device_connect/core/storage/credentials.dart';
 import 'package:device_connect/core/storage/credentials_store.dart';
@@ -154,6 +155,8 @@ class FakeDeviceKey implements DeviceKey {
 class FakePairingRepository implements PairingRepository {
   AppError? error;
   final codes = <String>[];
+  var browserCount = 0;
+  Completer<Credentials>? browser;
 
   @override
   Future<Credentials> pairWithCode(String code) async {
@@ -161,6 +164,18 @@ class FakePairingRepository implements PairingRepository {
     if (error case final error?) throw error;
     return testCredentials;
   }
+
+  /// Waits on [browser] when set, like a real browser round trip.
+  @override
+  Future<Credentials> pairWithBrowser() async {
+    browserCount++;
+    if (browser case final browser?) return browser.future;
+    if (error case final error?) throw error;
+    return testCredentials;
+  }
+
+  @override
+  void cancelBrowserPairing() => browser?.completeError(const AppError(ErrorCode.pairingCancelled));
 }
 
 class FakeConnectionRepository implements ConnectionRepository {

@@ -6,6 +6,8 @@ abstract final class ErrorCode {
   static const serverError = 'SERVER_ERROR';
   static const invalidPairingCode = 'INVALID_PAIRING_CODE';
   static const pairingRateLimited = 'PAIRING_RATE_LIMITED';
+  static const browserPairingFailed = 'BROWSER_PAIRING_FAILED';
+  static const pairingCancelled = 'PAIRING_CANCELLED';
   static const deviceRevoked = 'DEVICE_REVOKED';
   static const unauthorized = 'UNAUTHORIZED';
   static const printersUnavailable = 'PRINTERS_UNAVAILABLE';

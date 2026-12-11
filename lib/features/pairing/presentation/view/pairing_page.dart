@@ -53,8 +53,12 @@ class _PairingViewState extends State<_PairingView> {
             constraints: const BoxConstraints(maxWidth: 400),
             child: BlocBuilder<PairingBloc, PairingState>(
               builder: (context, state) {
-                final isSubmitting = state.status == PairingStatus.submitting || state.status == PairingStatus.success;
-                final errorCode = state.errorCode;
+                final isBusy = state.isBusy;
+                final isSubmitting = state.status == PairingStatus.submitting;
+                final isWaitingForBrowser = state.status == PairingStatus.waitingForBrowser;
+                // A browser attempt carries no code: its error goes under the browser button.
+                final codeErrorCode = state.code.isEmpty ? null : state.errorCode;
+                final browserErrorCode = state.code.isEmpty ? state.errorCode : null;
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,7 +83,7 @@ class _PairingViewState extends State<_PairingView> {
                     const SizedBox(height: 24),
                     TextField(
                       controller: _controller,
-                      enabled: !isSubmitting,
+                      enabled: !isBusy,
                       autofocus: true,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleLarge,
@@ -90,14 +94,14 @@ class _PairingViewState extends State<_PairingView> {
                         labelText: 'Mã ghép nối',
                         hintText: hint,
                         border: const OutlineInputBorder(),
-                        errorText: errorCode == null ? null : errorMessage(errorCode),
+                        errorText: codeErrorCode == null ? null : errorMessage(codeErrorCode),
                         errorMaxLines: 3,
                       ),
                       onSubmitted: (_) => _submit(),
                     ),
                     const SizedBox(height: 16),
                     FilledButton(
-                      onPressed: isSubmitting ? null : _submit,
+                      onPressed: isBusy ? null : _submit,
                       child: isSubmitting
                           ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Text('Kết nối'),
@@ -114,12 +118,38 @@ class _PairingViewState extends State<_PairingView> {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    // Enabled once the OAuth + PKCE flow and deep link exist (spec §4.1).
-                    OutlinedButton.icon(
-                      onPressed: null,
-                      icon: const Icon(Icons.open_in_browser),
-                      label: const Text('Kết nối với Leaneo qua trình duyệt'),
-                    ),
+                    if (isWaitingForBrowser) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text('Đang chờ xác nhận trong trình duyệt…', style: theme.textTheme.bodyMedium),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => context.read<PairingBloc>().add(const PairingBrowserCancelled()),
+                        child: const Text('Huỷ'),
+                      ),
+                    ] else
+                      OutlinedButton.icon(
+                        onPressed: isBusy
+                            ? null
+                            : () => context.read<PairingBloc>().add(const PairingBrowserRequested()),
+                        icon: const Icon(Icons.open_in_browser),
+                        label: const Text('Kết nối với Leaneo qua trình duyệt'),
+                      ),
+                    if (browserErrorCode != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        errorMessage(browserErrorCode),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ],
                 );
               },

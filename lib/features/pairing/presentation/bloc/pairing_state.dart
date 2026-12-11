@@ -1,6 +1,6 @@
 part of 'pairing_bloc.dart';
 
-enum PairingStatus { initial, invalid, submitting, success, failure }
+enum PairingStatus { initial, invalid, submitting, waitingForBrowser, success, failure }
 
 class PairingState extends Equatable {
   const PairingState({this.status = PairingStatus.initial, this.code = '', this.errorCode, this.credentials});
@@ -13,6 +13,11 @@ class PairingState extends Equatable {
 
   /// Set on [PairingStatus.success].
   final Credentials? credentials;
+
+  bool get isBusy => switch (status) {
+    PairingStatus.submitting || PairingStatus.waitingForBrowser || PairingStatus.success => true,
+    PairingStatus.initial || PairingStatus.invalid || PairingStatus.failure => false,
+  };
 
   PairingState copyWith({PairingStatus? status, String? code, String? errorCode, Credentials? credentials}) =>
       PairingState(

@@ -13,12 +13,14 @@ part 'pairing_state.dart';
 class PairingBloc extends Bloc<PairingEvent, PairingState> {
   PairingBloc(this._repository) : super(const PairingState()) {
     on<PairingCodeSubmitted>(_onCodeSubmitted);
+    on<PairingBrowserRequested>(_onBrowserRequested);
+    on<PairingBrowserCancelled>((event, emit) => _repository.cancelBrowserPairing());
   }
 
   final PairingRepository _repository;
 
   Future<void> _onCodeSubmitted(PairingCodeSubmitted event, Emitter<PairingState> emit) async {
-    if (state.status == PairingStatus.submitting) return;
+    if (state.isBusy) return;
     final code = event.code.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
     if (!_isValid(code)) {
       emit(state.copyWith(status: PairingStatus.invalid, code: code, errorCode: ErrorCode.invalidPairingCode));
@@ -30,6 +32,21 @@ class PairingBloc extends Bloc<PairingEvent, PairingState> {
       emit(state.copyWith(status: PairingStatus.success, credentials: credentials));
     } on AppError catch (error) {
       emit(state.copyWith(status: PairingStatus.failure, errorCode: error.code));
+    }
+  }
+
+  Future<void> _onBrowserRequested(PairingBrowserRequested event, Emitter<PairingState> emit) async {
+    if (state.isBusy) return;
+    emit(const PairingState(status: PairingStatus.waitingForBrowser));
+    try {
+      final credentials = await _repository.pairWithBrowser();
+      emit(PairingState(status: PairingStatus.success, credentials: credentials));
+    } on AppError catch (error) {
+      emit(
+        error.code == ErrorCode.pairingCancelled
+            ? const PairingState()
+            : PairingState(status: PairingStatus.failure, errorCode: error.code),
+      );
     }
   }
 

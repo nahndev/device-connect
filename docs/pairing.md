@@ -5,7 +5,10 @@
 ## 1. Get a pairing ticket
 
 - **Code**: 9 chars Crockford Base32 (`pairingCodeAlphabet`), shown `XXX-XXX-XXX`, case-insensitive, 15 min, single use → `DeviceService.pair`.
-- **Browser**: OAuth 2.0 + PKCE on `SERVER_CONNECT_PAGE_URL`, returns to `leaneo-connect:/auth`.
+- **Browser**: OAuth 2.0 authorization code + PKCE (S256) on `SERVER_CONNECT_PAGE_URL`, returns to `leaneo-connect:/auth?code&state` → `DeviceService.pair` with `{authorizationCode, codeVerifier, redirectUri}`.
+  - `OAuthFlow` (`data/oauth_flow.dart`): random verifier (43 chars) and `state` (`Pkce`), opens the page with `url_launcher` (`response_type=code`, `client_id` = `OAUTH_CLIENT_ID`, `redirect_uri`, `scope=print`, `state`, `code_challenge`, `code_challenge_method=S256`), waits for the link from `app_links` (10 min), checks `state`. `error=access_denied` → `pairingCancelled` (back to start, no error); other errors, wrong `state`, browser not opened or timeout → `browserPairingFailed`.
+  - `PairingPage`: the button shows "Đang chờ xác nhận trong trình duyệt…" with **Huỷ**; its errors show under the button.
+  - Windows: the MSIX declares the scheme (`msix_config.protocol_activation`); unpackaged runs register it in HKCU at startup (`registerUrlSchemeForDevelopment`, `win32_registry`). `windows/runner/main.cpp` calls `SendAppLinkToInstance()`: a second launch (the browser's link) hands the link to the running app (same exe) and exits, so the app is single-instance.
 
 ## 2. Register the device
 
@@ -25,4 +28,4 @@ Tokens at run time:
 - Done (code): `PairingBloc` normalizes and validates the code, then calls `PairingRepository.pairWithCode`: `DeviceKey.ensure` and `publicJwk` (`WindowsDeviceKey`, CNG via `windows_core` in an isolate), device info (`Platform.localHostname`, `Platform.operatingSystemVersion`, `AppConfig.appVersion`), `DeviceService.pair`, then `CredentialsStore.save`. Errors stay `AppError` (`invalidPairingCode`, `pairingRateLimited`, `noNetwork`, `deviceKeyFailed`, `serverError` for an incomplete response).
 - On success `PairingPage` sends `ConnectionPaired`; at startup `ConnectionBloc` reads the saved credentials (`ConnectionStarted`) and opens `HomePage` directly. Unpair clears the credentials.
 - Storage: `credentials.dat` in the app support folder, DPAPI-encrypted.
-- To do: browser flow and deep link; unpair calling `DeviceService.unpair` and deleting the key (step 5). The browser button is disabled until the OAuth flow exists.
+- Browser flow: code done, needs a run on Windows (scheme registration, link forwarding to the running app).

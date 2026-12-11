@@ -22,7 +22,10 @@ flutter run -d windows --dart-define-from-file=config/local.env
 
 ## What it implements
 
-- `POST /api/connect/pair` — pairing code + device registration (spec §4.1)
+- `POST /api/connect/pair` — pairing code, or `{authorizationCode, codeVerifier, redirectUri}` from the browser
+  flow (PKCE S256 checked), + device registration (spec §4.1)
+- `GET /settings/printing/connect` — browser pairing page (`SERVER_CONNECT_PAGE_URL`): pick a site, **Kết nối**
+  redirects to `leaneo-connect:/auth?code&state` (code valid 5 min, single use), **Huỷ** to `?error=access_denied&state`
 - `POST /api/connect/token` — issues a bearer access token (mock does not
   verify the JWT signature, only that `connectId` is known)
 - `GET /api/connect/jobs?status=pending` — ids of the Connect's pending jobs

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:device_connect/app/app.dart';
@@ -59,5 +61,20 @@ void main() {
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.text('Quầy lễ tân'), findsOneWidget);
     expect(find.text('Acme'), findsOneWidget);
+  });
+
+  testWidgets('pairs through the browser, with a way to cancel while waiting', (tester) async {
+    final pairing = FakePairingRepository()..browser = Completer();
+    await _pumpUnpaired(tester, pairing);
+
+    await tester.tap(find.text('Kết nối với Leaneo qua trình duyệt'));
+    await tester.pump();
+    expect(find.text('Đang chờ xác nhận trong trình duyệt…'), findsOneWidget);
+
+    await tester.tap(find.text('Huỷ'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Kết nối với Leaneo qua trình duyệt'), findsOneWidget);
+    expect(pairing.browserCount, 1);
   });
 }
