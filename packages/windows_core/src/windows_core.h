@@ -6,5 +6,6 @@
 
 #include "common.h"
 #include "printer.h"
+#include "protection.h"
 
 #endif

@@ -3,5 +3,8 @@ namespace WindowsCore.Common;
 // Error codes shared by every area. Keep in sync with the Spec in README.md.
 public static class NativeErrors
 {
+    public const int Success = 0;
     public const int NotImplemented = -1;
+    public const int InvalidArgument = -2;
+    public const int ProtectionFailed = -3;
 }

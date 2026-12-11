@@ -4,24 +4,27 @@ Windows core of Leaneo Connect: a .NET Native AOT library (`native/WindowsCore`)
 
 ## Layout
 
-One folder per area (`common`, `printer`, later `crypto`, `protection`, `nfc`, ...) in each layer. An area depends only on `common`, never on another area.
+One folder per area (`common`, `printer`, `protection`, later `crypto`, `nfc`, ...) in each layer. An area depends only on `common`, never on another area.
 
 ```
 src/
 ├── windows_core.h              # entry for ffigen: includes the area headers
 ├── common.h                    # wc_version, wc_free
-└── printer.h                   # wc_list_printers, wc_print_pdf
+├── printer.h                   # wc_list_printers, wc_print_pdf
+└── protection.h                # wc_protect, wc_unprotect
 native/WindowsCore/
 ├── WindowsCore.csproj
 ├── Common/                     # CommonExports.cs, NativeErrors.cs, shared helpers
 ├── Printer/                    # PrinterExports.cs, PrinterDiscovery.cs (list), PdfPrinter.cs (print)
-└── Crypto/  Protection/
+├── Protection/                 # ProtectionExports.cs, DataProtection.cs (DPAPI), Crypt32.cs (P/Invoke)
+└── Crypto/
 lib/
 ├── windows_core.dart           # public Dart API: exports every class of every area
 └── src/
     ├── bindings_generated.dart # generated
-    ├── common/                 # native_strings.dart (UTF-8 / wc_free), windows_library.dart
-    └── printer/                # windows_printers.dart (list), windows_printing.dart (print), models
+    ├── common/                 # native_strings.dart (UTF-8 / wc_free / out params), windows_core_exception.dart, windows_library.dart
+    ├── printer/                # windows_printers.dart (list), windows_printing.dart (print), models
+    └── protection/             # windows_protection.dart (DPAPI)
 test/                           # <area>_test.dart
 hook/build.dart                 # dotnet publish (Windows targets only)
 ```
@@ -50,9 +53,13 @@ No other area changes.
 | `char *wc_version(void)` | Library version | Stub |
 | `char *wc_list_printers(void)` | Printers as a JSON array | Stub (`[]`) |
 | `int32_t wc_print_pdf(const char *printer_name, const char *pdf_path)` | `0` or error code | Stub (`-1`) |
+| `int32_t wc_protect(const char *plain_text, char **out_protected)` | `0` and base64 ciphertext in `*out_protected` (DPAPI, current user), or error code | Implemented, not yet built on Windows |
+| `int32_t wc_unprotect(const char *protected_base64, char **out_plain_text)` | `0` and UTF-8 text in `*out_plain_text`, or error code | Implemented, not yet built on Windows |
 | `void wc_free(void *ptr)` | Frees a returned string | Done |
 
-Error codes: `-1` = not implemented.
+Error codes (`NativeErrors.cs`, `WindowsCoreException`): `0` = success, `-1` = not implemented, `-2` = invalid argument (null, not base64), `-3` = protection failed (DPAPI error, data from another user or machine).
+
+Out-param strings are set only on success; Dart reads them with `takeNativeOutString`.
 
 ## Commands
 

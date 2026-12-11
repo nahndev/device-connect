@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'package:ffi/ffi.dart';
 
 import '../bindings_generated.dart' as bindings;
+import 'windows_core_exception.dart';
 
 /// Reads a string returned by the library, then releases it with `wc_free`.
 String takeNativeString(Pointer<Char> ptr) {
@@ -20,5 +21,18 @@ T withNativeStrings<T>(List<String> values, T Function(List<Pointer<Char>> point
     return call(pointers);
   } finally {
     pointers.forEach(malloc.free);
+  }
+}
+
+/// Calls a function that returns an error code and a string through an out param, then frees the string.
+/// Throws [WindowsCoreException] when the code is not 0.
+String takeNativeOutString(int Function(Pointer<Pointer<Char>> out) call) {
+  final out = calloc<Pointer<Char>>();
+  try {
+    final code = call(out);
+    if (code != 0) throw WindowsCoreException(code);
+    return takeNativeString(out.value);
+  } finally {
+    calloc.free(out);
   }
 }

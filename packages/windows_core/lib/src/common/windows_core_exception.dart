@@ -1,0 +1,13 @@
+/// A native function returned an error code (see the Spec in README.md).
+class WindowsCoreException implements Exception {
+  const WindowsCoreException(this.code);
+
+  static const notImplemented = -1;
+  static const invalidArgument = -2;
+  static const protectionFailed = -3;
+
+  final int code;
+
+  @override
+  String toString() => 'WindowsCoreException($code)';
+}

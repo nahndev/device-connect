@@ -18,3 +18,13 @@ external ffi.Pointer<ffi.Char> wc_list_printers();
 /// Prints a PDF silently. Returns 0 on success, otherwise an error code.
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>()
 external int wc_print_pdf(ffi.Pointer<ffi.Char> printer_name, ffi.Pointer<ffi.Char> pdf_path);
+
+/// Encrypts UTF-8 text for the current Windows user (DPAPI). Returns 0 on success, otherwise an error code.
+/// On success *out_protected is the base64 ciphertext, released with wc_free.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
+external int wc_protect(ffi.Pointer<ffi.Char> plain_text, ffi.Pointer<ffi.Pointer<ffi.Char>> out_protected);
+
+/// Decrypts base64 from wc_protect. Returns 0 on success, otherwise an error code.
+/// On success *out_plain_text is the UTF-8 text, released with wc_free.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
+external int wc_unprotect(ffi.Pointer<ffi.Char> protected_base64, ffi.Pointer<ffi.Pointer<ffi.Char>> out_plain_text);
