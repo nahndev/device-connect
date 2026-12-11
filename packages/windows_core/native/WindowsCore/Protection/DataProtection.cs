@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
+using WindowsCore.Common;
 
 namespace WindowsCore.Protection;
 
@@ -11,9 +12,19 @@ public static unsafe class DataProtection
     public static string Protect(string plainText) =>
         Convert.ToBase64String(Transform(Encoding.UTF8.GetBytes(plainText), isProtect: true));
 
-    // Throws FormatException when the input is not base64.
-    public static string Unprotect(string protectedBase64) =>
-        Encoding.UTF8.GetString(Transform(Convert.FromBase64String(protectedBase64), isProtect: false));
+    public static string Unprotect(string protectedBase64)
+    {
+        byte[] data;
+        try
+        {
+            data = Convert.FromBase64String(protectedBase64);
+        }
+        catch (FormatException)
+        {
+            throw new NativeException(NativeErrors.InvalidArgument, "Not base64");
+        }
+        return Encoding.UTF8.GetString(Transform(data, isProtect: false));
+    }
 
     private static byte[] Transform(byte[] input, bool isProtect)
     {

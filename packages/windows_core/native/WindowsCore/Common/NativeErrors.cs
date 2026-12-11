@@ -9,4 +9,7 @@ public static class NativeErrors
     public const int ProtectionFailed = -3;
     public const int KeyNotFound = -4;
     public const int KeyFailed = -5;
+    public const int PrinterNotFound = -6;
+    public const int PdfInvalid = -7;
+    public const int SpoolerFailed = -8;
 }

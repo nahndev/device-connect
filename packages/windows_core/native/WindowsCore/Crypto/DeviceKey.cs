@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using WindowsCore.Common;
 
 namespace WindowsCore.Crypto;
 
@@ -69,7 +70,7 @@ public static class DeviceKey
     {
         if (Exists(keyName, PlatformProvider)) return CngKey.Open(keyName, PlatformProvider);
         if (Exists(keyName, SoftwareProvider)) return CngKey.Open(keyName, SoftwareProvider);
-        throw new DeviceKeyNotFoundException(keyName);
+        throw new NativeException(NativeErrors.KeyNotFound, "Device key not found");
     }
 
     private static bool Exists(string keyName, CngProvider provider)
