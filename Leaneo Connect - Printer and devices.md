@@ -378,7 +378,7 @@ File cấu hình chỉ chứa những giá trị khác nhau giữa các môi tr�
   - `GET /jobs/{jobId}`: chi tiết job.
   - `POST /jobs/{jobId}/status`: báo trạng thái job.
   - `POST /printers/sync`: đồng bộ danh sách và cấu hình máy in.
-- **Mercure**: topic `/connect/{connectId}/jobs`; sự kiện `job.created` (có job mới) và `printer.config_changed` (cấu hình máy in thay đổi trên Leaneo).
+- **Mercure**: topic `/connect/{connectId}` (job và máy in); sự kiện `job.created` (có job mới) và `printer.config_changed` (cấu hình máy in thay đổi trên Leaneo).
 - **Mã và định dạng**: mã ghép nối 9 ký tự Crockford Base32 (bỏ I, L, O, U), hiển thị theo nhóm 3; phiên bản định dạng dữ liệu `1` (header `X-Api-Data-Version`); bảng mã lỗi và thông báo hiển thị tương ứng.
 - **Ứng dụng**: deep link `leaneo-connect:/auth`; OAuth scope `print` (chỉ quyền in); chờ tối đa 30 giây khi gọi API hoặc mở kết nối; tối đa 60 giây giữa các lần tự nối lại.
 
