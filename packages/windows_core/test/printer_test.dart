@@ -8,4 +8,12 @@ void main() {
   test('lists printers as a JSON array', () {
     expect(WindowsPrinters.listJson(), startsWith('['));
   });
+
+  test('rejects an empty printer name', () {
+    expect(WindowsPrinting.printTestPage(''), WindowsCoreException.invalidArgument);
+  });
+
+  test('reports an unknown printer', () {
+    expect(WindowsPrinting.printTestPage('WindowsCoreTest.NoSuchPrinter'), WindowsCoreException.printerNotFound);
+  });
 }

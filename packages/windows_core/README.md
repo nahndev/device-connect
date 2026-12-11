@@ -55,6 +55,7 @@ No other area changes.
 | `char *wc_version(void)` | Library version | Stub |
 | `char *wc_list_printers(void)` | Printers as a JSON array | Stub (`[]`) |
 | `int32_t wc_print_pdf(const char *printer_name, const char *pdf_path)` | `0` or error code | Stub (`-1`) |
+| `int32_t wc_print_test_page(const char *printer_name)` | `0` or error code (sample page via GDI, printer's default settings) | Implemented, built and tested on Windows (error paths only; no real printer exercised yet) |
 | `int32_t wc_protect(const char *plain_text, char **out_protected)` | `0` and base64 ciphertext in `*out_protected` (DPAPI, current user), or error code | Implemented, not yet built on Windows |
 | `int32_t wc_unprotect(const char *protected_base64, char **out_plain_text)` | `0` and UTF-8 text in `*out_plain_text`, or error code | Implemented, not yet built on Windows |
 | `int32_t wc_key_ensure(const char *key_name, int32_t *out_is_hardware)` | `0`, creates the ECDSA P-256 key if missing (TPM, else software KSP, non-exportable); `*out_is_hardware` = `1` in the TPM | Implemented, not yet built on Windows |
@@ -63,7 +64,7 @@ No other area changes.
 | `int32_t wc_key_delete(const char *key_name)` | `0`, also when the key does not exist | Implemented, not yet built on Windows |
 | `void wc_free(void *ptr)` | Frees a returned string | Done |
 
-Error codes (`NativeErrors.cs`, `WindowsCoreException`): `0` = success, `-1` = not implemented, `-2` = invalid argument (null, not base64), `-3` = protection failed (DPAPI error, data from another user or machine), `-4` = key not found, `-5` = key operation failed (CNG/TPM error).
+Error codes (`NativeErrors.cs`, `WindowsCoreException`): `0` = success, `-1` = not implemented, `-2` = invalid argument (null, not base64), `-3` = protection failed (DPAPI error, data from another user or machine), `-4` = key not found, `-5` = key operation failed (CNG/TPM error), `-6` = printer not found, `-7` = print failed (spooler/GDI error).
 
 Out-param strings are set only on success; Dart reads them with `takeNativeOutString` and checks codes with `checkNativeCode`.
 

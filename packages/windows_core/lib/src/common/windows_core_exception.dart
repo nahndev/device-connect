@@ -7,6 +7,8 @@ class WindowsCoreException implements Exception {
   static const protectionFailed = -3;
   static const keyNotFound = -4;
   static const keyFailed = -5;
+  static const printerNotFound = -6;
+  static const printFailed = -7;
 
   final int code;
 

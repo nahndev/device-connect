@@ -40,7 +40,7 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 - [ ] **printer**: `wc_list_printers` dùng `EnumPrinters`, trả JSON `{id, name, status, isDefault}`; `id` là SHA-256 của tên driver cộng cổng hoặc mã thiết bị, không dựa theo tên.
 - [ ] **printer**: `wc_wait_printer_change(timeout_ms)` dùng `FindFirstPrinterChangeNotification`; Dart gọi trong một isolate chạy vòng lặp.
 - [ ] **printer**: `wc_print_pdf`: render PDF bằng `Windows.Data.Pdf`, vẽ ra máy in bằng GDI (`CreateDC`, `StartDoc`, `StretchDIBits`), dùng cài đặt mặc định của máy in.
-- [ ] **printer**: `wc_print_test_page`: in một trang mẫu bằng GDI.
+- [x] **printer**: `wc_print_test_page`: in một trang mẫu bằng GDI.
 - [x] **crypto**: `wc_key_ensure`: khoá ECDSA P-256 trong CNG, ưu tiên TPM (Platform Crypto Provider), không có thì dùng Software KSP; khoá không xuất được. Chưa build và test trên Windows.
 - [x] **crypto**: `wc_key_public_jwk`, `wc_key_sign(data)` (ES256), `wc_key_delete`; Dart API `WindowsKeys`. Chưa build và test trên Windows.
 - [x] **protection**: `wc_protect`, `wc_unprotect` (DPAPI, base64); app dùng qua `DpapiDataProtector`, `CredentialsStore` đã đăng ký trong `di.dart`. Chưa build và test trên Windows.
