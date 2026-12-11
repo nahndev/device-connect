@@ -19,6 +19,8 @@ Enable / disable, refresh status, rename (display name only), test page, view lo
 
 ## Current state
 
-- Done: `Printer` entity, `PrintersRepositoryImpl` over `WindowsPrinters.listJson` (expects `[{id, name, status}]`, `status` = `PrinterStatus` name), `PrintersBloc`, `PrintersSection` (list, enable switch, rename, refresh).
+- Done: `Printer` entity, `PrintersRepositoryImpl` over `WindowsPrinters.listJson` (`[{id, name, status, isDefault}]`, `status` = `PrinterStatus` name), `PrintersBloc`, `PrintersSection` (list, enable switch, rename, refresh).
+- Native (not yet built on Windows): enumeration (id = SHA-256 of driver + port), `WindowsPrinters.waitForChange`, `WindowsPrinting.printPdf`.
+- Test page: the app prints the bundled `assets/print/test_page.pdf` with `printPdf` (no native test page).
 - Display name and enabled are kept in memory until the sync exists.
-- To do: native enumeration and watching, sync queue, test page and per-printer log (menu items disabled).
+- To do: watch loop in the app, sync queue, test page action and per-printer log (menu items disabled).

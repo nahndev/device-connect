@@ -34,11 +34,20 @@ external int wc_key_sign(
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>)>()
 external int wc_key_delete(ffi.Pointer<ffi.Char> key_name);
 
-/// Printers installed in Windows, as a JSON array.
-@ffi.Native<ffi.Pointer<ffi.Char> Function()>()
-external ffi.Pointer<ffi.Char> wc_list_printers();
+/// Printers installed in Windows as a JSON array of {"id","name","status","isDefault"}, released with wc_free.
+/// id: SHA-256 (hex) of driver name and port, stable across renames. status: ready | busy | offline | error.
+/// Returns 0 on success, otherwise an error code.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
+external int wc_list_printers(ffi.Pointer<ffi.Pointer<ffi.Char>> out_json);
 
-/// Prints a PDF silently. Returns 0 on success, otherwise an error code.
+/// Waits up to timeout_ms for a printer to be added, removed, renamed or to change state.
+/// *out_changed is 1 on a change, 0 on timeout. Changes between calls are not lost.
+/// Returns 0 on success, otherwise an error code.
+@ffi.Native<ffi.Int32 Function(ffi.Int32, ffi.Pointer<ffi.Int32>)>()
+external int wc_wait_printer_change(int timeout_ms, ffi.Pointer<ffi.Int32> out_changed);
+
+/// Prints a PDF silently with the printer's default settings, each page fitted to the printable area.
+/// Returns 0 on success, otherwise an error code.
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>()
 external int wc_print_pdf(ffi.Pointer<ffi.Char> printer_name, ffi.Pointer<ffi.Char> pdf_path);
 

@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Windows SDK TFM brings the CsWinRT projections (Windows.Data.Pdf, Windows.Graphics.Imaging). -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <AssemblyName>windows_core</AssemblyName>
     <RootNamespace>WindowsCore</RootNamespace>
     <Version>0.1.0</Version>

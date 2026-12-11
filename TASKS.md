@@ -37,15 +37,14 @@ Lỗi luôn có dạng `{error, message}`. `connectId`, `jobId` là UUID do serv
 
 Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffigen, Dart API trong `lib/src/<area>/`, cập nhật bảng Spec trong README.
 
-- [ ] **printer**: `wc_list_printers` dùng `EnumPrinters`, trả JSON `{id, name, status, isDefault}`; `id` là SHA-256 của tên driver cộng cổng hoặc mã thiết bị, không dựa theo tên.
-- [ ] **printer**: `wc_wait_printer_change(timeout_ms)` dùng `FindFirstPrinterChangeNotification`; Dart gọi trong một isolate chạy vòng lặp.
-- [ ] **printer**: `wc_print_pdf`: render PDF bằng `Windows.Data.Pdf`, vẽ ra máy in bằng GDI (`CreateDC`, `StartDoc`, `StretchDIBits`), dùng cài đặt mặc định của máy in.
-- [ ] **printer**: `wc_print_test_page`: in một trang mẫu bằng GDI.
+- [x] **printer**: `wc_list_printers` dùng `EnumPrinters`, trả JSON `{id, name, status, isDefault}`; `id` là SHA-256 của tên driver cộng cổng hoặc mã thiết bị, không dựa theo tên. Chưa build và test trên Windows.
+- [x] **printer**: `wc_wait_printer_change(timeout_ms)` dùng `FindFirstPrinterChangeNotification` (giữ handle giữa các lần gọi); Dart `WindowsPrinters.waitForChange`, app gọi trong một isolate chạy vòng lặp (bước 6). Chưa build và test trên Windows.
+- [x] **printer**: `wc_print_pdf`: render PDF bằng `Windows.Data.Pdf`, vẽ ra máy in bằng GDI (`CreateDC`, `StartDoc`, `StretchDIBits`), dùng cài đặt mặc định của máy in. Chưa build và test trên Windows.
 - [x] **crypto**: `wc_key_ensure`: khoá ECDSA P-256 trong CNG, ưu tiên TPM (Platform Crypto Provider), không có thì dùng Software KSP; khoá không xuất được. Chưa build và test trên Windows.
 - [x] **crypto**: `wc_key_public_jwk`, `wc_key_sign(data)` (ES256), `wc_key_delete`; Dart API `WindowsKeys`. Chưa build và test trên Windows.
 - [x] **protection**: `wc_protect`, `wc_unprotect` (DPAPI, base64); app dùng qua `DpapiDataProtector`, `CredentialsStore` đã đăng ký trong `di.dart`. Chưa build và test trên Windows.
-- [ ] Bảng mã lỗi mới trong `NativeErrors.cs` (không tìm thấy máy in, lỗi PDF, lỗi spooler, lỗi khoá...).
-- [ ] File `.csproj`: TargetFramework `net8.0-windows10.0.19041`, cấu hình CsWinRT để chạy Native AOT.
+- [x] Bảng mã lỗi mới trong `NativeErrors.cs` (`-2`…`-8`: tham số sai, DPAPI, khoá, máy in không tìm thấy, PDF lỗi, spooler); `NativeCall` gom try/catch của các export.
+- [x] File `.csproj`: TargetFramework `net10.0-windows10.0.19041.0` (projection CsWinRT cho `Windows.Data.Pdf`). Cần kiểm tra `dotnet publish` Native AOT trên Windows.
 
 ## 3. Ghép nối bằng mã (A2, §4.1)
 
@@ -90,7 +89,7 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 - [ ] `PrintersRepositoryImpl`: lấy danh sách từ native, theo dõi thay đổi bằng `wc_wait_printer_change`.
 - [ ] Đồng bộ bằng `PrintersService.sync`: thay đổi khi mất mạng được đưa vào hàng đợi; khi kết nối lại thì gửi đồng bộ toàn bộ (`full`).
 - [ ] Áp dụng `printer.config_changed`; lệnh `refresh` và `testPage` từ Leaneo được thực hiện trên máy.
-- [ ] **In thử**: gọi `wc_print_test_page`.
+- [ ] **In thử**: chép `assets/print/test_page.pdf` ra thư mục tạm, in bằng `WindowsPrinting.printPdf` trong isolate, rồi xoá file tạm.
 - [ ] **Xem log**: log riêng từng máy in, lưu trong bộ nhớ, tối đa N dòng (job, kết quả, lỗi, lần in thử); mở bằng dialog từ menu; bật hai mục menu đang disable.
 - [ ] Mock:
   - sync merge theo nguyên tắc thay đổi sau cùng thắng;
