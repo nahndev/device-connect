@@ -1,14 +1,19 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/auth/device_key.dart';
+import '../core/auth/windows_device_key.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
+import '../core/network/services/device_service.dart';
 import '../core/storage/credentials_store.dart';
 import '../core/storage/dpapi_data_protector.dart';
 import '../core/storage/file_credentials_store.dart';
 import '../features/connection/presentation/bloc/connection_bloc.dart';
 import '../features/diagnostics/data/diagnostics_repository_impl.dart';
 import '../features/diagnostics/domain/diagnostics_repository.dart';
+import '../features/pairing/data/pairing_repository_impl.dart';
+import '../features/pairing/domain/pairing_repository.dart';
 import '../features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
 import '../features/printers/data/printers_repository_impl.dart';
 import '../features/printers/domain/printers_repository.dart';
@@ -26,6 +31,8 @@ class AppDependencies extends StatelessWidget {
     this.printersRepository,
     this.diagnosticsRepository,
     this.credentialsStore,
+    this.deviceKey,
+    this.pairingRepository,
     super.key,
   });
 
@@ -34,6 +41,8 @@ class AppDependencies extends StatelessWidget {
   final PrintersRepository? printersRepository;
   final DiagnosticsRepository? diagnosticsRepository;
   final CredentialsStore? credentialsStore;
+  final DeviceKey? deviceKey;
+  final PairingRepository? pairingRepository;
   final Widget child;
 
   @override
@@ -44,6 +53,18 @@ class AppDependencies extends StatelessWidget {
       RepositoryProvider<CredentialsStore>(
         create: (_) => credentialsStore ?? FileCredentialsStore(const DpapiDataProtector()),
       ),
+      RepositoryProvider<DeviceService>(create: (context) => DeviceService(context.read<ApiClient>())),
+      RepositoryProvider<DeviceKey>(create: (_) => deviceKey ?? const WindowsDeviceKey()),
+      RepositoryProvider<PairingRepository>(
+        create: (context) =>
+            pairingRepository ??
+            PairingRepositoryImpl(
+              context.read<DeviceService>(),
+              context.read<DeviceKey>(),
+              context.read<CredentialsStore>(),
+              appVersion: config.appVersion,
+            ),
+      ),
       RepositoryProvider<TrayRepository>(create: (_) => trayRepository ?? TrayRepositoryImpl()),
       RepositoryProvider<PrintersRepository>(create: (_) => printersRepository ?? PrintersRepositoryImpl()),
       RepositoryProvider<DiagnosticsRepository>(
@@ -52,7 +73,9 @@ class AppDependencies extends StatelessWidget {
     ],
     child: MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => ConnectionBloc()),
+        BlocProvider(
+          create: (context) => ConnectionBloc(context.read<CredentialsStore>())..add(const ConnectionStarted()),
+        ),
         BlocProvider(
           lazy: false,
           create: (context) =>

@@ -56,6 +56,7 @@ class ConnectionPanel extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     _InfoItem(label: 'Tên', value: state.connectName),
+                    _InfoItem(label: 'Khách hàng', value: state.customerName),
                     _InfoItem(label: 'Site', value: state.siteName),
                     _InfoItem(label: 'Phiên bản', value: version),
                   ],

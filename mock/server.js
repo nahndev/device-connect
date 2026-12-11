@@ -29,7 +29,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // In-memory state
 // ---------------------------------------------------------------------------
 
-/** @type {Map<string, {connectId: string, customerName: string, siteName: string, deviceName: string, revoked: boolean, pairedAt: string}>} */
+/** @type {Map<string, {connectId: string, connectName: string, customerName: string, siteName: string, deviceName: string, revoked: boolean, pairedAt: string}>} */
 const devices = new Map();
 
 /** @type {Map<string, {connectId: string, expiresAt: number}>} */
@@ -211,6 +211,7 @@ app.post('/api/connect/pair', (req, res) => {
   const connectId = crypto.randomUUID();
   const record = {
     connectId,
+    connectName: device?.name ?? 'Leaneo Connect',
     customerName: 'Demo Khach Hang',
     siteName: 'Chi nhanh Ha Noi',
     deviceName: device?.name ?? 'Unknown device',
@@ -223,6 +224,7 @@ app.post('/api/connect/pair', (req, res) => {
 
   return res.status(201).json({
     connectId: record.connectId,
+    connectName: record.connectName,
     customerName: record.customerName,
     siteName: record.siteName,
     pairedAt: record.pairedAt,

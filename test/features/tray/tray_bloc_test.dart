@@ -12,7 +12,7 @@ void main() {
 
   setUp(() {
     tray = FakeTrayRepository();
-    connection = ConnectionBloc();
+    connection = ConnectionBloc(FakeCredentialsStore());
   });
 
   tearDown(() => connection.close());

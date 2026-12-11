@@ -3,7 +3,7 @@ part of 'pairing_bloc.dart';
 enum PairingStatus { initial, invalid, submitting, success, failure }
 
 class PairingState extends Equatable {
-  const PairingState({this.status = PairingStatus.initial, this.code = '', this.errorCode});
+  const PairingState({this.status = PairingStatus.initial, this.code = '', this.errorCode, this.credentials});
 
   final PairingStatus status;
 
@@ -11,9 +11,17 @@ class PairingState extends Equatable {
   final String code;
   final String? errorCode;
 
-  PairingState copyWith({PairingStatus? status, String? code, String? errorCode}) =>
-      PairingState(status: status ?? this.status, code: code ?? this.code, errorCode: errorCode);
+  /// Set on [PairingStatus.success].
+  final Credentials? credentials;
+
+  PairingState copyWith({PairingStatus? status, String? code, String? errorCode, Credentials? credentials}) =>
+      PairingState(
+        status: status ?? this.status,
+        code: code ?? this.code,
+        errorCode: errorCode,
+        credentials: credentials ?? this.credentials,
+      );
 
   @override
-  List<Object?> get props => [status, code, errorCode];
+  List<Object?> get props => [status, code, errorCode, credentials];
 }

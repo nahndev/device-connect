@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../shared/errors/error_messages.dart';
+import '../../../connection/presentation/bloc/connection_bloc.dart';
 import '../../pairing_constants.dart';
 import '../bloc/pairing_bloc.dart';
 import 'pairing_code_formatter.dart';
@@ -11,7 +12,14 @@ class PairingPage extends StatelessWidget {
   const PairingPage({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(create: (_) => PairingBloc(), child: const _PairingView());
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) => PairingBloc(context.read()),
+    child: BlocListener<PairingBloc, PairingState>(
+      listenWhen: (previous, current) => current.status == PairingStatus.success,
+      listener: (context, state) => context.read<ConnectionBloc>().add(ConnectionPaired(state.credentials!)),
+      child: const _PairingView(),
+    ),
+  );
 }
 
 class _PairingView extends StatefulWidget {
@@ -44,7 +52,7 @@ class _PairingViewState extends State<_PairingView> {
             constraints: const BoxConstraints(maxWidth: 400),
             child: BlocBuilder<PairingBloc, PairingState>(
               builder: (context, state) {
-                final isSubmitting = state.status == PairingStatus.submitting;
+                final isSubmitting = state.status == PairingStatus.submitting || state.status == PairingStatus.success;
                 final errorCode = state.errorCode;
                 return Column(
                   mainAxisSize: MainAxisSize.min,

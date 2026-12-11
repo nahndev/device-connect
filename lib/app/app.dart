@@ -2,8 +2,10 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/config/app_config.dart';
+import '../core/storage/credentials_store.dart';
 import '../features/connection/presentation/bloc/connection_bloc.dart';
 import '../features/diagnostics/domain/diagnostics_repository.dart';
+import '../features/pairing/domain/pairing_repository.dart';
 import '../features/pairing/presentation/view/pairing_page.dart';
 import '../features/printers/domain/printers_repository.dart';
 import '../features/tray/domain/tray_repository.dart';
@@ -17,6 +19,8 @@ class App extends StatelessWidget {
     this.trayRepository,
     this.printersRepository,
     this.diagnosticsRepository,
+    this.credentialsStore,
+    this.pairingRepository,
     super.key,
   });
 
@@ -24,6 +28,8 @@ class App extends StatelessWidget {
   final TrayRepository? trayRepository;
   final PrintersRepository? printersRepository;
   final DiagnosticsRepository? diagnosticsRepository;
+  final CredentialsStore? credentialsStore;
+  final PairingRepository? pairingRepository;
 
   @override
   Widget build(BuildContext context) => AppDependencies(
@@ -31,13 +37,20 @@ class App extends StatelessWidget {
     trayRepository: trayRepository,
     printersRepository: printersRepository,
     diagnosticsRepository: diagnosticsRepository,
+    credentialsStore: credentialsStore,
+    pairingRepository: pairingRepository,
     child: MaterialApp(
       title: 'Leaneo Connect',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: BlocBuilder<ConnectionBloc, ConnectionState>(
-        buildWhen: (previous, current) => previous.isPaired != current.isPaired,
-        builder: (context, state) => state.isPaired ? const HomePage() : const PairingPage(),
+        buildWhen: (previous, current) =>
+            previous.isLoaded != current.isLoaded || previous.isPaired != current.isPaired,
+        builder: (context, state) => switch (state) {
+          ConnectionState(isLoaded: false) => const Scaffold(body: Center(child: CircularProgressIndicator())),
+          ConnectionState(isPaired: true) => const HomePage(),
+          _ => const PairingPage(),
+        },
       ),
     ),
   );

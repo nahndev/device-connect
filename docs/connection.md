@@ -21,5 +21,5 @@ Tray menu: Open, Reconnect, Quit.
 
 ## Current state
 
-- Done: `ConnectionBloc` (`ConnectionReconnectRequested` only sets `reconnecting`), `ConnectionPanel` (status, name, site, version, Huỷ ghép nối), `MercureEvent`, tray ([tray.md](tray.md)).
+- Done: `ConnectionBloc` (loads saved credentials on `ConnectionStarted`, `ConnectionPaired` sets `reconnecting` until Mercure exists, `ConnectionUnpaired` clears the credentials, `ConnectionReconnectRequested` only sets `reconnecting`), `ConnectionPanel` (status, name, customer, site, version, Huỷ ghép nối), `MercureEvent`, tray ([tray.md](tray.md)).
 - To do: Mercure client, token interceptor, reconnect loop, unpair API, auto start.

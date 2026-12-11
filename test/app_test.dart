@@ -9,7 +9,12 @@ void main() {
   testWidgets('shows the pairing screen and a red tray icon when not paired', (tester) async {
     final tray = FakeTrayRepository();
     await tester.pumpWidget(
-      App(config: testConfig(), trayRepository: tray, printersRepository: FakePrintersRepository()),
+      App(
+        config: testConfig(),
+        trayRepository: tray,
+        printersRepository: FakePrintersRepository(),
+        credentialsStore: FakeCredentialsStore(),
+      ),
     );
     await tester.pump();
 

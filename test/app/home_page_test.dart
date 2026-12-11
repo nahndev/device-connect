@@ -23,6 +23,7 @@ Future<void> _pumpPaired(WidgetTester tester, {FakeDiagnosticsRepository? diagno
       trayRepository: FakeTrayRepository(),
       printersRepository: FakePrintersRepository([_printer]),
       diagnosticsRepository: diagnostics ?? FakeDiagnosticsRepository(),
+      credentialsStore: FakeCredentialsStore(testCredentials),
     ),
   );
   final context = tester.element(find.byType(MaterialApp));

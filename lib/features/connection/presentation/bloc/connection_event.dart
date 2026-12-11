@@ -7,6 +7,20 @@ sealed class ConnectionEvent extends Equatable {
   List<Object?> get props => [];
 }
 
+/// Reads the saved credentials at startup.
+final class ConnectionStarted extends ConnectionEvent {
+  const ConnectionStarted();
+}
+
+final class ConnectionPaired extends ConnectionEvent {
+  const ConnectionPaired(this.credentials);
+
+  final Credentials credentials;
+
+  @override
+  List<Object?> get props => [credentials];
+}
+
 final class ConnectionStatusChanged extends ConnectionEvent {
   const ConnectionStatusChanged(this.status);
 

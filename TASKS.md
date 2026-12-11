@@ -60,16 +60,17 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 3. Ghép nối bằng mã (A2, §4.1)
 
-- [ ] `lib/core/auth/device_key.dart` (interface: `ensure`, `publicJwk`, `sign`, `delete`) và `windows_device_key.dart` (gọi `WindowsKeys` trong `Isolate.run`, đổi `WindowsCoreException` sang `AppError`); tên khoá là hằng số; dùng chung cho bước 3 và 4, có bản giả để test.
-- [ ] `features/pairing/domain/pairing_repository.dart` và `data/pairing_repository_impl.dart`:
+- [x] `lib/core/auth/device_key.dart` (interface: `ensure`, `publicJwk`, `sign`, `delete`) và `windows_device_key.dart` (gọi `WindowsKeys` trong `Isolate.run`, đổi `WindowsCoreException` sang `AppError`); tên khoá là hằng số; dùng chung cho bước 3 và 4, có bản giả để test.
+- [x] `features/pairing/domain/pairing_repository.dart` và `data/pairing_repository_impl.dart`:
   - `DeviceKey.ensure` rồi `publicJwk`; thông tin máy: `Platform.localHostname`, `Platform.operatingSystemVersion`, `AppConfig.appVersion`;
   - gọi `DeviceService.pair` (lỗi đã là `AppError`: `invalidPairingCode`, `pairingRateLimited`, `noNetwork`…);
   - lưu credentials bằng `CredentialsStore`.
-- [ ] Đăng ký `DeviceService`, `DeviceKey` và repository trong `lib/app/di.dart`.
-- [ ] `PairingBloc`: trạng thái `submitting` chuyển sang `success` hoặc `failure`.
-- [ ] `ConnectionBloc`: thêm `ConnectionPaired(credentials)`; `ConnectionState` thêm `customerName`; lúc khởi động đọc credentials đã lưu để vào thẳng `HomePage`.
-- [ ] Mock: `/api/connect/pair` trả thêm `connectName`.
-- [ ] Test: repository (`FakeHttpAdapter`, `DeviceKey` và `CredentialsStore` giả), `bloc_test`, widget test `PairingPage`.
+- [x] Đăng ký `DeviceService`, `DeviceKey` và repository trong `lib/app/di.dart`.
+- [x] `PairingBloc`: trạng thái `submitting` chuyển sang `success` hoặc `failure`.
+- [x] `ConnectionBloc`: thêm `ConnectionStarted`, `ConnectionPaired(credentials)`; `ConnectionState` thêm `customerName`; lúc khởi động đọc credentials đã lưu để vào thẳng `HomePage`.
+- [x] Mock: `/api/connect/pair` trả thêm `connectName`.
+- [x] Test: repository (`FakeHttpAdapter`, `DeviceKey` và `CredentialsStore` giả), `bloc_test`, widget test `PairingPage`.
+- [x] Thêm `ErrorCode.deviceKeyFailed`; huỷ ghép nối tạm thời chỉ xoá credentials (gọi API và xoá khoá ở bước 5). `WindowsDeviceKey` chưa chạy thử trên Windows (bước 2b).
 
 ## 4. Token và interceptor (§4.1)
 

@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:device_connect/core/auth/device_key.dart';
 import 'package:device_connect/core/errors/app_error.dart';
 import 'package:device_connect/core/storage/credentials.dart';
 import 'package:device_connect/core/storage/credentials_store.dart';
 import 'package:device_connect/core/storage/data_protector.dart';
 import 'package:device_connect/features/connection/domain/connection_status.dart';
 import 'package:device_connect/features/diagnostics/domain/diagnostics_repository.dart';
+import 'package:device_connect/features/pairing/domain/pairing_repository.dart';
 import 'package:device_connect/features/printers/domain/printer.dart';
 import 'package:device_connect/features/printers/domain/printers_repository.dart';
 import 'package:device_connect/features/tray/domain/tray_action.dart';
@@ -90,4 +92,43 @@ class FakeCredentialsStore implements CredentialsStore {
 
   @override
   Future<void> clear() async => credentials = null;
+}
+
+const testCredentials = Credentials(
+  connectId: '0b6f6c1e-0000-4000-8000-000000000001',
+  connectName: 'Quầy lễ tân',
+  siteName: 'Hà Nội',
+  customerName: 'Acme',
+);
+
+class FakeDeviceKey implements DeviceKey {
+  var isCreated = false;
+  AppError? error;
+
+  @override
+  Future<void> ensure() async {
+    if (error case final error?) throw error;
+    isCreated = true;
+  }
+
+  @override
+  Future<Map<String, Object?>> publicJwk() async => {'kty': 'EC', 'crv': 'P-256', 'x': 'x', 'y': 'y'};
+
+  @override
+  Future<String> sign(String data) async => 'sig';
+
+  @override
+  Future<void> delete() async => isCreated = false;
+}
+
+class FakePairingRepository implements PairingRepository {
+  AppError? error;
+  final codes = <String>[];
+
+  @override
+  Future<Credentials> pairWithCode(String code) async {
+    codes.add(code);
+    if (error case final error?) throw error;
+    return testCredentials;
+  }
 }
