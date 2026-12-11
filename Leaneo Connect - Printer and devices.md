@@ -329,7 +329,8 @@ Cả hai cách đều cho ra một *phiếu ghép nối*: giá trị ngẫu nhi�
 
 **Xác thực khi hoạt động**
 
-- Mỗi lần kết nối, Connect ký một JWT ngắn hạn (private\_key\_jwt, [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)) để lấy access token hạn 15 phút.
+- Mỗi lần kết nối, Connect ký một JWT ngắn hạn (private\_key\_jwt, [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)) để lấy access token hạn 15 phút. Request theo chuẩn OAuth 2.0: form `grant_type=client_credentials`, `client_id` = `connectId`, `client_assertion_type`, `client_assertion`.
+- Cùng lúc, Leaneo cấp `mercure_token`: JWT ký bằng khoá của hub Mercure, chỉ cho phép subscribe topic của chính Connect.
 - Token chỉ cho phép: nhận job của chính thiết bị, tải PDF của các job đó, báo kết quả in và đồng bộ máy in. Không đọc được dữ liệu khác trong Leaneo.
 - Token hết hạn thì xin token mới bằng chữ ký; không dùng refresh token.
 - Huỷ ghép nối: Leaneo đánh dấu thiết bị bị thu hồi, từ chối cấp token và đóng ngay kết nối đang mở.
@@ -347,7 +348,7 @@ Cả hai cách đều cho ra một *phiếu ghép nối*: giá trị ngẫu nhi�
 
 **Giải pháp gửi job từ server tới Connect**
 
-- **Kênh kết nối:** Connect tự mở và giữ một kết nối Mercure (Server-Sent Events qua HTTPS, cổng 443) tới hub Mercure của Leaneo, xác thực bằng access token (4.1). Kết nối đi ra từ máy tính nên không cần mở port. Không dùng polling.
+- **Kênh kết nối:** Connect tự mở và giữ một kết nối Mercure (Server-Sent Events qua HTTPS, cổng 443) tới hub Mercure của Leaneo, xác thực bằng `mercure_token` cấp cùng access token (4.1). Kết nối đi ra từ máy tính nên không cần mở port. Không dùng polling.
 - **Luồng gửi job:**
   1. Leaneo tạo job ở trạng thái Đang chờ.
   2. Leaneo đẩy thông báo có job mới (chỉ mã job) lên hub Mercure, vào topic riêng của Connect quản lý máy in đích.
@@ -371,7 +372,7 @@ File cấu hình chỉ chứa những giá trị khác nhau giữa các môi tr�
 
 - **Endpoint** (tương đối với `SERVER_API_URL`; `connectId`, `jobId` là UUID do server tạo, `printerId` là SHA-256 dạng hex do Connect tạo)
   - `POST /pair`: ghép nối bằng mã hoặc bằng mã OAuth.
-  - `POST /token`: lấy access token.
+  - `POST /token`: lấy access token và `mercure_token` (OAuth 2.0 client credentials, gửi dạng form).
   - `POST /unpair`: huỷ ghép nối.
   - `GET /jobs?status=pending`: danh sách job còn chờ.
   - `GET /jobs/{jobId}`: chi tiết job.

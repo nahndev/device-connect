@@ -29,12 +29,16 @@ class ApiClient {
   final Dio _dio;
 
   /// Like `Dio.get`, but returns the body as [T] (`void` to ignore it, `Map<String, Object?>` for a JSON object).
-  Future<T> get<T>(String path, {Map<String, Object?>? queryParameters, Map<int, String> errors = const {}}) =>
-      _send(() => _dio.get<Object?>(path, queryParameters: queryParameters), errors).then(_body<T>);
+  Future<T> get<T>(
+    String path, {
+    Map<String, Object?>? queryParameters,
+    Options? options,
+    Map<int, String> errors = const {},
+  }) => _send(() => _dio.get<Object?>(path, queryParameters: queryParameters, options: options), errors).then(_body<T>);
 
   /// Like `Dio.post`, but returns the body as [T] (`void` to ignore it, `Map<String, Object?>` for a JSON object).
-  Future<T> post<T>(String path, {Object? data, Map<int, String> errors = const {}}) =>
-      _send(() => _dio.post<Object?>(path, data: data), errors).then(_body<T>);
+  Future<T> post<T>(String path, {Object? data, Options? options, Map<int, String> errors = const {}}) =>
+      _send(() => _dio.post<Object?>(path, data: data, options: options), errors).then(_body<T>);
 
   /// HEAD accepting any HTTP status; returns the status. Network errors still throw.
   Future<int> head(String path) async {

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:device_connect/core/errors/app_error.dart';
 import 'package:device_connect/core/errors/error_codes.dart';
@@ -30,14 +31,17 @@ void main() {
     expect(service.pair({}), _throwsCode(ErrorCode.pairingRateLimited));
   });
 
-  test('requests a token with a JWT bearer assertion', () async {
-    final adapter = FakeHttpAdapter((_) => jsonBody({'access_token': 't', 'expires_in': 900}));
+  test('requests a token as an OAuth form with a JWT bearer assertion', () async {
+    final adapter = FakeHttpAdapter((_) => jsonBody({'access_token': 't', 'expires_in': 900, 'mercure_token': 'm'}));
 
     await DeviceService(fakeApiClient(adapter)).requestToken(connectId: 'c-1', clientAssertion: 'jwt');
 
-    expect(adapter.requests.single.path, '/token');
-    expect(adapter.requests.single.data, {
-      'connectId': 'c-1',
+    final request = adapter.requests.single;
+    expect(request.path, '/token');
+    expect(request.contentType, Headers.formUrlEncodedContentType);
+    expect(request.data, {
+      'grant_type': 'client_credentials',
+      'client_id': 'c-1',
       'client_assertion_type': 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
       'client_assertion': 'jwt',
     });

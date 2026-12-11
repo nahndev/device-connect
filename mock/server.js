@@ -18,6 +18,7 @@ const SAMPLE_PDF_PATH = path.join(__dirname, 'files', 'sample.pdf');
 
 const app = express();
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 app.use((req, res, next) => {
   console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl}`);
   next();
@@ -229,15 +230,19 @@ app.post('/api/connect/pair', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// DeviceService.requestToken — /api/connect/token (private_key_jwt, spec §4.1).
-// The mock does not verify the JWT signature, only that connectId is known.
+// DeviceService.requestToken — /api/connect/token (spec §4.1). OAuth 2.0 form:
+// grant_type=client_credentials, client_id=<connectId>, client_assertion (private_key_jwt, RFC 7523).
+// The mock does not verify the JWT signature, only that client_id is known.
 // ---------------------------------------------------------------------------
 
 app.post('/api/connect/token', (req, res) => {
-  const { connectId } = req.body ?? {};
+  const { grant_type: grantType, client_id: connectId } = req.body ?? {};
+  if (grantType !== 'client_credentials') {
+    return errorResponse(res, 400, 'unsupported_grant_type', 'Only client_credentials is supported.');
+  }
   const device = devices.get(connectId);
   if (!device) {
-    return errorResponse(res, 401, 'INVALID_CLIENT', 'Unknown connectId.');
+    return errorResponse(res, 401, 'invalid_client', 'Unknown client_id.');
   }
   if (device.revoked) {
     return errorResponse(res, 401, 'DEVICE_REVOKED', 'Device has been unpaired.');
@@ -246,7 +251,15 @@ app.post('/api/connect/token', (req, res) => {
   const accessToken = `mock_at_${crypto.randomBytes(16).toString('hex')}`;
   tokens.set(accessToken, { connectId, expiresAt: Date.now() + TOKEN_TTL_SECONDS * 1000 });
 
-  return res.json({ access_token: accessToken, token_type: 'Bearer', expires_in: TOKEN_TTL_SECONDS });
+  // Real backend: a JWT signed with the hub key, claim mercure.subscribe = ['/connect/<connectId>'].
+  const mercureToken = `mock_mt_${crypto.randomBytes(16).toString('hex')}`;
+
+  return res.json({
+    access_token: accessToken,
+    token_type: 'Bearer',
+    expires_in: TOKEN_TTL_SECONDS,
+    mercure_token: mercureToken,
+  });
 });
 
 // ---------------------------------------------------------------------------

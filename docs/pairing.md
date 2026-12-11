@@ -11,7 +11,7 @@
 
 1. `windows_core` creates a non-exportable ECDSA P-256 key in CNG (TPM when available).
 2. Connect sends ticket + public key + device info; Leaneo returns `connectId`.
-3. Access token (15 min) from `DeviceService.requestToken` with a signed JWT (`private_key_jwt`). No password or refresh token stored.
+3. Access token (15 min) and `mercure_token` from `DeviceService.requestToken`: OAuth 2.0 client credentials form with a signed JWT (`private_key_jwt`). No password or refresh token stored.
 
 Unpaired in Leaneo → tokens refused, Mercure closed, back to `PairingPage`.
 

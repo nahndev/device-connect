@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../errors/error_codes.dart';
 import '../api_client.dart';
 
@@ -21,15 +23,18 @@ class DeviceService {
   Future<Map<String, Object?>> pair(Map<String, Object?> request) =>
       _api.post<Map<String, Object?>>('/pair', data: request, errors: _pairErrors);
 
-  /// Exchanges a JWT signed with the device key (`private_key_jwt`) for `{access_token, token_type, expires_in}`.
+  /// OAuth 2.0 client credentials with a JWT signed by the device key (`private_key_jwt`, RFC 7523), sent as a form.
+  /// Returns `{access_token, token_type, expires_in, mercure_token}`; `mercure_token` subscribes to the Mercure hub.
   Future<Map<String, Object?>> requestToken({required String connectId, required String clientAssertion}) =>
       _api.post<Map<String, Object?>>(
         '/token',
         data: {
-          'connectId': connectId,
+          'grant_type': 'client_credentials',
+          'client_id': connectId,
           'client_assertion_type': _jwtBearerAssertion,
           'client_assertion': clientAssertion,
         },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
       );
 
   Future<void> unpair() => _api.post<void>('/unpair');
