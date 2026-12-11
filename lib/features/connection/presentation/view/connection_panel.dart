@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../shared/errors/error_messages.dart';
 import '../../../../shared/theme/status_colors.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../bloc/connection_bloc.dart';
@@ -49,7 +50,10 @@ class ConnectionPanel extends StatelessWidget {
               children: [
                 StatusBadge(color: color, label: label),
                 const SizedBox(height: 4),
-                Text(description, style: theme.textTheme.bodyMedium),
+                Text(switch (state.errorCode) {
+                  final errorCode? => errorMessage(errorCode),
+                  null => description,
+                }, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 32,

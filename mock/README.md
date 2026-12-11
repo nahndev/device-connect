@@ -29,6 +29,7 @@ flutter run -d windows --dart-define-from-file=config/local.env
   `GET /files/:jobId.pdf` which always serves `files/sample.pdf`
 - `POST /api/connect/jobs/:jobId/status` — job status updates
 - `POST /api/connect/printers/sync` — printer list sync
+- `POST /api/connect/unpair` — the Connect leaves (marks it revoked, closes its Mercure streams)
 
 Fixed pairing codes exercise error paths without a real server:
 
@@ -40,11 +41,15 @@ Fixed pairing codes exercise error paths without a real server:
 | `333333333`   | 409 `PAIRING_CODE_ALREADY_USED`   |
 | any other     | 201, pairs a new device           |
 
-## What's missing
+## Mercure hub
 
-There's no Mercure hub here, so real-time job push (`job.created`,
-`printer.config_changed`) isn't simulated. Use the `/mock/*` helpers below to
-trigger the same effects manually instead of via Mercure.
+`GET /.well-known/mercure?topic=/connect/<connectId>` on port 51338 (`MERCURE_PORT`, matches
+`MERCURE_HUB_URL` in `config/local.env`) and on 8000. Bearer = `mercure_token` from `/token`.
+
+- 401 for an unknown token or a revoked/unpaired device, 403 for another Connect's topic.
+- Replays the events after `Last-Event-ID` (last 200 kept in memory), heartbeat comment every 15 s.
+- `job.created` is published by `POST /mock/jobs`; any event by `POST /mock/publish`.
+- Unpair or revoke closes the device's streams.
 
 ## Dev-only helpers (`/mock/*`)
 
@@ -57,5 +62,9 @@ Mercure push would normally trigger.
   { "connectId": "3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90", "printerId": "printer-1", "printerName": "Mock Printer" }
   ```
   Returns the created job; fetch it via `GET /api/connect/jobs/:id`.
-- `POST /mock/devices/:connectId/revoke` — simulate the device being unpaired
+- `POST /mock/devices/:connectId/revoke` — simulate the device being unpaired in Leaneo (closes its streams)
+- `POST /mock/publish` — publish any Mercure event
+  ```json
+  { "connectId": "…", "type": "printer.config_changed", "data": { "command": "refresh", "printerId": "…" } }
+  ```
 - `POST /mock/reset` — clear all state back to empty

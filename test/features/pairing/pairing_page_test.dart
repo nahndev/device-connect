@@ -17,6 +17,7 @@ Future<void> _pumpUnpaired(WidgetTester tester, FakePairingRepository pairing) a
       diagnosticsRepository: FakeDiagnosticsRepository(),
       credentialsStore: FakeCredentialsStore(),
       pairingRepository: pairing,
+      connectionRepository: FakeConnectionRepository(),
     ),
   );
   await tester.pump();

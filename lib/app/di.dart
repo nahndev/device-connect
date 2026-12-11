@@ -6,10 +6,13 @@ import '../core/auth/token_provider.dart';
 import '../core/auth/windows_device_key.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
+import '../core/network/mercure/mercure_client.dart';
 import '../core/network/services/device_service.dart';
 import '../core/storage/credentials_store.dart';
 import '../core/storage/dpapi_data_protector.dart';
 import '../core/storage/file_credentials_store.dart';
+import '../features/connection/data/connection_repository_impl.dart';
+import '../features/connection/domain/connection_repository.dart';
 import '../features/connection/presentation/bloc/connection_bloc.dart';
 import '../features/diagnostics/data/diagnostics_repository_impl.dart';
 import '../features/diagnostics/domain/diagnostics_repository.dart';
@@ -34,6 +37,7 @@ class AppDependencies extends StatelessWidget {
     this.credentialsStore,
     this.deviceKey,
     this.pairingRepository,
+    this.connectionRepository,
     super.key,
   });
 
@@ -44,6 +48,7 @@ class AppDependencies extends StatelessWidget {
   final CredentialsStore? credentialsStore;
   final DeviceKey? deviceKey;
   final PairingRepository? pairingRepository;
+  final ConnectionRepository? connectionRepository;
   final Widget child;
 
   @override
@@ -81,6 +86,18 @@ class AppDependencies extends StatelessWidget {
               appVersion: config.appVersion,
             ),
       ),
+      RepositoryProvider<ConnectionRepository>(
+        create: (context) =>
+            connectionRepository ??
+            ConnectionRepositoryImpl(
+              MercureClient(config),
+              context.read<TokenProvider>(),
+              context.read<CredentialsStore>(),
+              context.read<DeviceService>(),
+              context.read<DeviceKey>(),
+            ),
+        dispose: (repository) => repository.dispose(),
+      ),
       RepositoryProvider<TrayRepository>(create: (_) => trayRepository ?? TrayRepositoryImpl()),
       RepositoryProvider<PrintersRepository>(create: (_) => printersRepository ?? PrintersRepositoryImpl()),
       RepositoryProvider<DiagnosticsRepository>(
@@ -90,7 +107,7 @@ class AppDependencies extends StatelessWidget {
     child: MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (context) => ConnectionBloc(context.read<CredentialsStore>())..add(const ConnectionStarted()),
+          create: (context) => ConnectionBloc(context.read<ConnectionRepository>())..add(const ConnectionStarted()),
         ),
         BlocProvider(
           lazy: false,

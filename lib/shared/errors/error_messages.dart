@@ -8,6 +8,7 @@ String errorMessage(String code) => switch (code) {
   ErrorCode.proxyBlocked => 'Proxy đang chặn kết nối tới Leaneo.',
   ErrorCode.invalidServerUrl => 'Sai địa chỉ máy chủ Leaneo.',
   ErrorCode.serverError => 'Máy chủ Leaneo đang gặp sự cố. Vui lòng thử lại sau.',
+  ErrorCode.unauthorized => 'Leaneo từ chối kết nối, đang thử lại.',
   ErrorCode.deviceRevoked => 'Leaneo Connect đã bị huỷ ghép nối.',
   ErrorCode.printersUnavailable => 'Không đọc được danh sách máy in của Windows.',
   ErrorCode.printerNotFound => 'Không tìm thấy máy in trên máy này.',

@@ -85,20 +85,23 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 5. Kết nối Mercure (A3, A7, §4.2)
 
-- [ ] `lib/core/network/mercure/sse_parser.dart` (parser SSE thuần Dart) và `mercure_client.dart` (dio stream, header `Last-Event-ID`).
-- [ ] `features/connection/domain/connection_repository.dart` và `data/connection_repository_impl.dart`:
+- [x] `lib/core/network/mercure/sse_parser.dart` (parser SSE thuần Dart) và `mercure_client.dart` (dio stream, header `Last-Event-ID`).
+- [x] `features/connection/domain/connection_repository.dart` và `data/connection_repository_impl.dart`:
   - vòng lặp: lấy `mercure_token`, subscribe `MercureContract.topic(connectId)`;
   - trạng thái `connected`, `reconnecting` (backoff tăng dần, tối đa 60 s, hằng số private trong `connection_repository_impl.dart`), hoặc `failed` / `unpaired` khi bị thu hồi;
-  - phát stream `events` và `reconnected`.
-- [ ] `ConnectionBloc`:
-  - thêm `ConnectionStarted`;
+  - phát stream `changes`, `events` và `connected` (sau mỗi lần kết nối lại);
+  - không nhận byte nào trong 90 s (kể cả heartbeat) thì coi là mất kết nối (`MercureClient`);
+  - `unauthorized` (hub trả 401/403) thì xin `mercure_token` mới.
+- [x] `ConnectionBloc`:
+  - `ConnectionStarted` đọc credentials qua repository rồi `start()`;
   - **Kết nối lại** khởi động lại vòng lặp;
-  - **Huỷ ghép nối** gọi `DeviceService.unpair`, xoá credentials và khoá, quay về màn ghép nối.
-- [ ] Mock:
+  - **Huỷ ghép nối** gọi `DeviceService.unpair` (best effort), xoá credentials và khoá, quay về màn ghép nối;
+  - bị thu hồi thì `PairingPage` hiện lý do.
+- [x] Mock:
   - hub SSE ở cổng 51338 (và `/.well-known/mercure` ở 8000), replay theo `Last-Event-ID`;
   - revoke thì đóng stream;
-  - thêm `/api/connect/unpair`.
-- [ ] Test: SSE parser, vòng lặp reconnect và backoff, `bloc_test`.
+  - thêm `/api/connect/unpair` và `/mock/publish`.
+- [x] Test: SSE parser, vòng lặp reconnect và backoff, `bloc_test`.
 
 ## 6. Máy in: đồng bộ và thao tác (A4, A6, B3)
 

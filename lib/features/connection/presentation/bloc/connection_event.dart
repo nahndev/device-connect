@@ -22,12 +22,13 @@ final class ConnectionPaired extends ConnectionEvent {
 }
 
 final class ConnectionStatusChanged extends ConnectionEvent {
-  const ConnectionStatusChanged(this.status);
+  const ConnectionStatusChanged(this.status, {this.errorCode});
 
   final ConnectionStatus status;
+  final String? errorCode;
 
   @override
-  List<Object?> get props => [status];
+  List<Object?> get props => [status, errorCode];
 }
 
 final class ConnectionReconnectRequested extends ConnectionEvent {

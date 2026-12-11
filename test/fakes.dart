@@ -3,9 +3,12 @@ import 'dart:convert';
 
 import 'package:device_connect/core/auth/device_key.dart';
 import 'package:device_connect/core/errors/app_error.dart';
+import 'package:device_connect/core/network/mercure/mercure_event.dart';
 import 'package:device_connect/core/storage/credentials.dart';
 import 'package:device_connect/core/storage/credentials_store.dart';
 import 'package:device_connect/core/storage/data_protector.dart';
+import 'package:device_connect/features/connection/domain/connection_change.dart';
+import 'package:device_connect/features/connection/domain/connection_repository.dart';
 import 'package:device_connect/features/connection/domain/connection_status.dart';
 import 'package:device_connect/features/diagnostics/domain/diagnostics_repository.dart';
 import 'package:device_connect/features/pairing/domain/pairing_repository.dart';
@@ -131,4 +134,41 @@ class FakePairingRepository implements PairingRepository {
     if (error case final error?) throw error;
     return testCredentials;
   }
+}
+
+class FakeConnectionRepository implements ConnectionRepository {
+  FakeConnectionRepository([this.credentials]);
+
+  Credentials? credentials;
+  final changesController = StreamController<ConnectionChange>.broadcast();
+  var startCount = 0;
+  var reconnectCount = 0;
+  var isUnpaired = false;
+
+  @override
+  Stream<ConnectionChange> get changes => changesController.stream;
+
+  @override
+  Stream<MercureEvent> get events => const Stream.empty();
+
+  @override
+  Stream<void> get connected => const Stream.empty();
+
+  @override
+  Future<Credentials?> loadCredentials() async => credentials;
+
+  @override
+  void start() => startCount++;
+
+  @override
+  void reconnect() => reconnectCount++;
+
+  @override
+  Future<void> unpair() async {
+    isUnpaired = true;
+    credentials = null;
+  }
+
+  @override
+  Future<void> dispose() => changesController.close();
 }

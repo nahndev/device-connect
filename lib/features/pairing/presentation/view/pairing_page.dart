@@ -43,6 +43,7 @@ class _PairingViewState extends State<_PairingView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final connectionErrorCode = context.select((ConnectionBloc bloc) => bloc.state.errorCode);
     final hint = List.filled(pairingCodeLength ~/ pairingCodeGroupSize, 'X' * pairingCodeGroupSize).join('-');
     return Scaffold(
       body: Center(
@@ -67,6 +68,14 @@ class _PairingViewState extends State<_PairingView> {
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),
+                    if (connectionErrorCode != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        errorMessage(connectionErrorCode),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     TextField(
                       controller: _controller,

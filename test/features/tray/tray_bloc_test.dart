@@ -12,7 +12,7 @@ void main() {
 
   setUp(() {
     tray = FakeTrayRepository();
-    connection = ConnectionBloc(FakeCredentialsStore());
+    connection = ConnectionBloc(FakeConnectionRepository());
   });
 
   tearDown(() => connection.close());
@@ -23,21 +23,21 @@ void main() {
     act: (bloc) async {
       bloc.add(const TrayStarted());
       await Future<void>.delayed(Duration.zero);
-      connection.add(const ConnectionStatusChanged(ConnectionStatus.connected));
+      connection.add(const ConnectionPaired(testCredentials));
       await Future<void>.delayed(Duration.zero);
-      connection.add(const ConnectionStatusChanged(ConnectionStatus.reconnecting));
+      connection.add(const ConnectionStatusChanged(ConnectionStatus.connected));
     },
     expect: () => const [
       TrayState(status: ConnectionStatus.unpaired),
-      TrayState(status: ConnectionStatus.connected),
       TrayState(status: ConnectionStatus.reconnecting),
+      TrayState(status: ConnectionStatus.connected),
     ],
     verify: (_) {
       expect(tray.isInitialized, isTrue);
       expect(tray.shownStatuses, [
         ConnectionStatus.unpaired,
-        ConnectionStatus.connected,
         ConnectionStatus.reconnecting,
+        ConnectionStatus.connected,
       ]);
     },
   );
@@ -47,7 +47,9 @@ void main() {
     build: () => TrayBloc(tray, connection),
     seed: () => const TrayState(status: ConnectionStatus.failed),
     act: (bloc) async {
-      connection.add(const ConnectionStatusChanged(ConnectionStatus.failed));
+      connection
+        ..add(const ConnectionPaired(testCredentials))
+        ..add(const ConnectionStatusChanged(ConnectionStatus.failed));
       bloc.add(const TrayStarted());
       await Future<void>.delayed(Duration.zero);
       tray.actionsController

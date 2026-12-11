@@ -8,6 +8,9 @@ const path = require('path');
 const express = require('express');
 
 const PORT = process.env.PORT || 8000;
+const MERCURE_PORT = process.env.MERCURE_PORT || 51338;
+const MERCURE_HEARTBEAT_MS = 15 * 1000;
+const MERCURE_HISTORY_SIZE = 200;
 const TOKEN_TTL_SECONDS = 15 * 60;
 const PAIRING_CODE_TTL_MS = 15 * 60 * 1000;
 const PAIRING_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford Base32, no I L O U
@@ -34,6 +37,15 @@ const devices = new Map();
 
 /** @type {Map<string, {connectId: string, expiresAt: number}>} */
 const tokens = new Map();
+
+/** Mercure subscriber tokens (real backend: JWT signed with the hub key). @type {Map<string, string>} token -> connectId */
+const mercureTokens = new Map();
+
+/** Open SSE streams per Connect. @type {Map<string, Set<import('express').Response>>} */
+const mercureSubscribers = new Map();
+
+/** Recent events, replayed after `Last-Event-ID`. @type {Array<{id: string, connectId: string, type: string, data: string}>} */
+const mercureHistory = [];
 
 /** @type {Map<string, {id: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string}>} */
 const jobs = new Map();
@@ -255,6 +267,7 @@ app.post('/api/connect/token', (req, res) => {
 
   // Real backend: a JWT signed with the hub key, claim mercure.subscribe = ['/connect/<connectId>'].
   const mercureToken = `mock_mt_${crypto.randomBytes(16).toString('hex')}`;
+  mercureTokens.set(mercureToken, connectId);
 
   return res.json({
     access_token: accessToken,
@@ -326,6 +339,75 @@ app.post('/api/connect/printers/sync', requireBearerToken, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// DeviceService.unpair — /api/connect/unpair (spec §4.1): the Connect leaves; its streams close.
+// ---------------------------------------------------------------------------
+
+app.post('/api/connect/unpair', requireBearerToken, (req, res) => {
+  const device = devices.get(req.connectId);
+  device.revoked = true;
+  closeMercureStreams(req.connectId);
+  return res.status(204).send();
+});
+
+// ---------------------------------------------------------------------------
+// Mercure hub — GET /.well-known/mercure?topic=/connect/<connectId> (spec §4.2), on MERCURE_PORT
+// (MERCURE_HUB_URL in config/local.env) and on PORT. Bearer = mercure_token from /token.
+// Replays events after `Last-Event-ID`, sends a heartbeat comment every 15 s.
+// ---------------------------------------------------------------------------
+
+function mercureHub(req, res) {
+  const [scheme, token] = (req.get('authorization') ?? '').split(' ');
+  const connectId = scheme === 'Bearer' ? mercureTokens.get(token) : undefined;
+  const device = connectId ? devices.get(connectId) : undefined;
+  if (!device || device.revoked) {
+    return res.status(401).send('Unauthorized');
+  }
+  if (req.query.topic !== `/connect/${connectId}`) {
+    return res.status(403).send('Forbidden topic');
+  }
+
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+  res.flushHeaders();
+
+  const lastEventId = req.get('last-event-id');
+  const from = lastEventId ? mercureHistory.findIndex((e) => e.id === lastEventId) + 1 : mercureHistory.length;
+  for (const event of mercureHistory.slice(from)) {
+    if (event.connectId === connectId) writeMercureEvent(res, event);
+  }
+
+  const streams = mercureSubscribers.get(connectId) ?? new Set();
+  streams.add(res);
+  mercureSubscribers.set(connectId, streams);
+  const heartbeat = setInterval(() => res.write(':\n\n'), MERCURE_HEARTBEAT_MS);
+  console.log(`  mercure: ${connectId} subscribed (${streams.size} open)`);
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    streams.delete(res);
+  });
+}
+
+function writeMercureEvent(res, event) {
+  res.write(`id: ${event.id}\nevent: ${event.type}\ndata: ${event.data}\n\n`);
+}
+
+function publishMercure(connectId, type, payload) {
+  const event = { id: crypto.randomUUID(), connectId, type, data: JSON.stringify(payload) };
+  mercureHistory.push(event);
+  if (mercureHistory.length > MERCURE_HISTORY_SIZE) mercureHistory.shift();
+  const streams = mercureSubscribers.get(connectId) ?? new Set();
+  for (const res of streams) writeMercureEvent(res, event);
+  console.log(`  mercure: ${type} -> ${connectId} (${streams.size} open)`);
+  return event;
+}
+
+function closeMercureStreams(connectId) {
+  for (const res of mercureSubscribers.get(connectId) ?? []) res.end();
+  mercureSubscribers.delete(connectId);
+}
+
+app.get('/.well-known/mercure', mercureHub);
+
+// ---------------------------------------------------------------------------
 // /mock/* — dev-only helpers, not part of the real API contract.
 // Use these to drive scenarios the real Mercure push would normally trigger.
 // ---------------------------------------------------------------------------
@@ -359,6 +441,7 @@ app.post('/mock/jobs', (req, res) => {
   };
   jobs.set(id, job);
   console.log(`  created ${id} for ${connectId} (fetch via GET /api/connect/jobs/${id})`);
+  publishMercure(connectId, 'job.created', { jobId: id });
   return res.status(201).json(job);
 });
 
@@ -368,12 +451,25 @@ app.post('/mock/devices/:connectId/revoke', (req, res) => {
     return errorResponse(res, 404, 'DEVICE_NOT_FOUND', 'No such device.');
   }
   device.revoked = true;
+  closeMercureStreams(device.connectId);
   return res.json({ ok: true, connectId: device.connectId, revoked: true });
+});
+
+// Publishes any event, e.g. {connectId, type: 'printer.config_changed', data: {command: 'refresh', printerId}}.
+app.post('/mock/publish', (req, res) => {
+  const { connectId, type, data } = req.body ?? {};
+  if (!devices.has(connectId) || !type) {
+    return errorResponse(res, 400, 'INVALID_BODY', 'connectId of a paired device and type are required.');
+  }
+  return res.status(201).json(publishMercure(connectId, type, data ?? {}));
 });
 
 app.post('/mock/reset', (req, res) => {
   devices.clear();
   tokens.clear();
+  mercureTokens.clear();
+  for (const connectId of [...mercureSubscribers.keys()]) closeMercureStreams(connectId);
+  mercureHistory.length = 0;
   jobs.clear();
   printersByDevice.clear();
   pairingCodes.clear();
@@ -383,6 +479,10 @@ app.post('/mock/reset', (req, res) => {
 });
 
 generatePairingCode();
+
+const hub = express();
+hub.get('/.well-known/mercure', mercureHub);
+hub.listen(MERCURE_PORT, () => console.log(`Mercure hub: http://localhost:${MERCURE_PORT}/.well-known/mercure`));
 
 app.listen(PORT, () => {
   console.log(`Device Connect mock server listening on http://localhost:${PORT}`);

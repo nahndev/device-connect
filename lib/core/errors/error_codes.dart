@@ -7,6 +7,7 @@ abstract final class ErrorCode {
   static const invalidPairingCode = 'INVALID_PAIRING_CODE';
   static const pairingRateLimited = 'PAIRING_RATE_LIMITED';
   static const deviceRevoked = 'DEVICE_REVOKED';
+  static const unauthorized = 'UNAUTHORIZED';
   static const printersUnavailable = 'PRINTERS_UNAVAILABLE';
   static const printerNotFound = 'PRINTER_NOT_FOUND';
   static const printerDisabled = 'PRINTER_DISABLED';

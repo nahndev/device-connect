@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/storage/credentials.dart';
-import '../../../../core/storage/credentials_store.dart';
+import '../../domain/connection_repository.dart';
 import '../../domain/connection_status.dart';
 
 export '../../domain/connection_status.dart';
@@ -11,38 +13,60 @@ part 'connection_event.dart';
 part 'connection_state.dart';
 
 class ConnectionBloc extends Bloc<ConnectionEvent, ConnectionState> {
-  ConnectionBloc(this._store) : super(const ConnectionState()) {
+  ConnectionBloc(this._repository) : super(const ConnectionState()) {
     on<ConnectionStarted>(_onStarted);
-    on<ConnectionPaired>((event, emit) => emit(_paired(event.credentials)));
-    on<ConnectionStatusChanged>((event, emit) => emit(state.copyWith(status: event.status)));
+    on<ConnectionPaired>((event, emit) => _connect(event.credentials, emit));
+    on<ConnectionStatusChanged>(_onStatusChanged);
     on<ConnectionReconnectRequested>(_onReconnectRequested);
     on<ConnectionUnpaired>(_onUnpaired);
+    _subscription = _repository.changes.listen(
+      (change) => add(ConnectionStatusChanged(change.status, errorCode: change.errorCode)),
+    );
   }
 
-  final CredentialsStore _store;
+  final ConnectionRepository _repository;
+  late final StreamSubscription<Object> _subscription;
 
   Future<void> _onStarted(ConnectionStarted event, Emitter<ConnectionState> emit) async {
-    final credentials = await _store.load();
-    emit(credentials == null ? const ConnectionState(isLoaded: true) : _paired(credentials));
+    final credentials = await _repository.loadCredentials();
+    if (credentials == null) return emit(const ConnectionState(isLoaded: true));
+    _connect(credentials, emit);
   }
 
-  // Mercure (step 5) moves a paired Connect to connected.
-  ConnectionState _paired(Credentials credentials) => ConnectionState(
-    status: ConnectionStatus.reconnecting,
-    isLoaded: true,
-    connectName: credentials.connectName,
-    siteName: credentials.siteName,
-    customerName: credentials.customerName,
-  );
+  void _connect(Credentials credentials, Emitter<ConnectionState> emit) {
+    emit(
+      ConnectionState(
+        status: ConnectionStatus.reconnecting,
+        isLoaded: true,
+        connectName: credentials.connectName,
+        siteName: credentials.siteName,
+        customerName: credentials.customerName,
+      ),
+    );
+    _repository.start();
+  }
 
-  // The Mercure reconnect loop is wired in once the Mercure client exists.
+  void _onStatusChanged(ConnectionStatusChanged event, Emitter<ConnectionState> emit) {
+    if (event.status == ConnectionStatus.unpaired) {
+      return emit(ConnectionState(isLoaded: true, errorCode: event.errorCode));
+    }
+    if (state.isPaired) emit(state.copyWith(status: event.status, errorCode: event.errorCode));
+  }
+
   void _onReconnectRequested(ConnectionReconnectRequested event, Emitter<ConnectionState> emit) {
-    if (state.isPaired) emit(state.copyWith(status: ConnectionStatus.reconnecting));
+    if (!state.isPaired) return;
+    emit(state.copyWith(status: ConnectionStatus.reconnecting));
+    _repository.reconnect();
   }
 
-  // Calling `DeviceService.unpair` and deleting the key come with step 5.
   Future<void> _onUnpaired(ConnectionUnpaired event, Emitter<ConnectionState> emit) async {
     emit(const ConnectionState(isLoaded: true));
-    await _store.clear();
+    await _repository.unpair();
+  }
+
+  @override
+  Future<void> close() async {
+    await _subscription.cancel();
+    return super.close();
   }
 }

@@ -5,12 +5,11 @@ import '../config/app_config.dart';
 import '../errors/app_error.dart';
 import '../errors/error_codes.dart';
 import 'auth_interceptor.dart';
+import 'dio_error_mapper.dart';
 
 /// Version of the job and status data format agreed with the server.
 const _apiDataVersion = '1';
 const _timeout = Duration(seconds: 30);
-const _proxyAuthenticationRequired = 407;
-const _firstServerErrorStatus = 500;
 
 /// REST client for the server API under `SERVER_API_URL`. Every call throws [AppError] only: network and generic
 /// errors are mapped here, endpoint-specific statuses through `errors` (status → [ErrorCode]).
@@ -76,9 +75,8 @@ class ApiClient {
     try {
       return await request();
     } on DioException catch (error) {
-      if (error.error case final AppError appError) throw appError;
       if (errors[error.response?.statusCode] case final code?) throw AppError(code, error);
-      throw _mapDioError(error);
+      throw appErrorFromDio(error);
     }
   }
 }
@@ -94,24 +92,3 @@ T _body<T>(Response<Object?> response) => switch (response.data) {
   final T body => body,
   _ => throw const AppError(ErrorCode.serverError),
 };
-
-AppError _mapDioError(DioException error) => AppError(switch (error.type) {
-  DioExceptionType.connectionTimeout ||
-  DioExceptionType.sendTimeout ||
-  DioExceptionType.receiveTimeout ||
-  DioExceptionType.transformTimeout ||
-  DioExceptionType.connectionError => ErrorCode.noNetwork,
-  DioExceptionType.badCertificate => ErrorCode.proxyBlocked,
-  DioExceptionType.badResponse => _mapErrorResponse(error.response),
-  DioExceptionType.cancel => ErrorCode.unknown,
-  DioExceptionType.unknown => ErrorCode.invalidServerUrl,
-}, error);
-
-/// Reads the `{error}` field of the API error body, then the status.
-String _mapErrorResponse(Response<Object?>? response) {
-  final status = response?.statusCode ?? 0;
-  if (response?.data case {'error': ErrorCode.deviceRevoked}) return ErrorCode.deviceRevoked;
-  if (status == _proxyAuthenticationRequired) return ErrorCode.proxyBlocked;
-  if (status >= _firstServerErrorStatus) return ErrorCode.serverError;
-  return ErrorCode.unknown;
-}

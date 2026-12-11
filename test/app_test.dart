@@ -14,6 +14,7 @@ void main() {
         trayRepository: tray,
         printersRepository: FakePrintersRepository(),
         credentialsStore: FakeCredentialsStore(),
+        connectionRepository: FakeConnectionRepository(),
       ),
     );
     await tester.pump();

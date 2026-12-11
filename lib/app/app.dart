@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/config/app_config.dart';
 import '../core/storage/credentials_store.dart';
+import '../features/connection/domain/connection_repository.dart';
 import '../features/connection/presentation/bloc/connection_bloc.dart';
 import '../features/diagnostics/domain/diagnostics_repository.dart';
 import '../features/pairing/domain/pairing_repository.dart';
@@ -21,6 +22,7 @@ class App extends StatelessWidget {
     this.diagnosticsRepository,
     this.credentialsStore,
     this.pairingRepository,
+    this.connectionRepository,
     super.key,
   });
 
@@ -30,6 +32,7 @@ class App extends StatelessWidget {
   final DiagnosticsRepository? diagnosticsRepository;
   final CredentialsStore? credentialsStore;
   final PairingRepository? pairingRepository;
+  final ConnectionRepository? connectionRepository;
 
   @override
   Widget build(BuildContext context) => AppDependencies(
@@ -39,6 +42,7 @@ class App extends StatelessWidget {
     diagnosticsRepository: diagnosticsRepository,
     credentialsStore: credentialsStore,
     pairingRepository: pairingRepository,
+    connectionRepository: connectionRepository,
     child: MaterialApp(
       title: 'Leaneo Connect',
       debugShowCheckedModeBanner: false,

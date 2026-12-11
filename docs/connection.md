@@ -21,6 +21,9 @@ Tray menu: Open, Reconnect, Quit.
 
 ## Current state
 
-- Done: `ConnectionBloc` (loads saved credentials on `ConnectionStarted`, `ConnectionPaired` sets `reconnecting` until Mercure exists, `ConnectionUnpaired` clears the credentials, `ConnectionReconnectRequested` only sets `reconnecting`), `ConnectionPanel` (status, name, customer, site, version, Huỷ ghép nối), `MercureEvent`, tray ([tray.md](tray.md)).
-- Done (core): `TokenProvider` and `AuthInterceptor` ([pairing.md](pairing.md)).
-- To do: Mercure client, reconnect loop listening to `TokenProvider.revocations`, unpair API, auto start.
+- `MercureClient` (`lib/core/network/mercure/`): own Dio on `MERCURE_HUB_URL`, `Accept: text/event-stream`, Bearer `mercure_token`, `Last-Event-ID`; `SseParser` turns lines into `MercureEvent`. No byte for 90 s (heartbeats included) = dead connection; the hub heartbeat must be shorter. 401/403 → `ErrorCode.unauthorized`.
+- `ConnectionRepositoryImpl`: one loop per start; `reconnecting` → `connected`, then on error or hub close `reconnecting` (or `failed` for `proxyBlocked` / `invalidServerUrl`) with backoff 1 s, 2 s, 4 s… max 60 s, reset once connected. `unauthorized` renews the `mercure_token`. Streams: `changes`, `events`, `connected` (after each (re)connection, for missed jobs and printer settings).
+- Revoked (`DEVICE_REVOKED` from `/token` or any API call via `TokenProvider.revocations`): loop stops, credentials and key deleted, `unpaired` → `PairingPage` shows "Leaneo Connect đã bị huỷ ghép nối."
+- Huỷ ghép nối: loop stops, `DeviceService.unpair` (best effort, logged if it fails), credentials and key deleted.
+- `ConnectionBloc` drives the repository (`ConnectionStarted`, `ConnectionPaired`, `ConnectionReconnectRequested`, `ConnectionUnpaired`) and mirrors `changes`; `ConnectionPanel` shows the error message when not connected.
+- To do: consume `events` / `connected` (steps 6, 7), auto start.
