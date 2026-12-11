@@ -60,3 +60,27 @@ external int wc_protect(ffi.Pointer<ffi.Char> plain_text, ffi.Pointer<ffi.Pointe
 /// On success *out_plain_text is the UTF-8 text, released with wc_free.
 @ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Pointer<ffi.Char>>)>()
 external int wc_unprotect(ffi.Pointer<ffi.Char> protected_base64, ffi.Pointer<ffi.Pointer<ffi.Char>> out_plain_text);
+
+/// Reads the state of the startup task task_id of the app package. Returns 0 on success, otherwise an error code
+/// (-9 when the app does not run from an MSIX package).
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Int32>)>()
+external int wc_get_startup_task_state(ffi.Pointer<ffi.Char> task_id, ffi.Pointer<ffi.Int32> out_state);
+
+/// Enables (is_enabled = 1) or disables (0) the startup task, then returns its new state in *out_state.
+/// A task disabled by the user or by policy is not changed: *out_state says why.
+@ffi.Native<ffi.Int32 Function(ffi.Pointer<ffi.Char>, ffi.Int32, ffi.Pointer<ffi.Int32>)>()
+external int wc_set_startup_task_enabled(
+  ffi.Pointer<ffi.Char> task_id,
+  int is_enabled,
+  ffi.Pointer<ffi.Int32> out_state,
+);
+
+const int WC_STARTUP_DISABLED = 0;
+
+const int WC_STARTUP_DISABLED_BY_USER = 1;
+
+const int WC_STARTUP_ENABLED = 2;
+
+const int WC_STARTUP_DISABLED_BY_POLICY = 3;
+
+const int WC_STARTUP_ENABLED_BY_POLICY = 4;

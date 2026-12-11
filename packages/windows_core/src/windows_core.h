@@ -8,5 +8,6 @@
 #include "crypto.h"
 #include "printer.h"
 #include "protection.h"
+#include "startup.h"
 
 #endif

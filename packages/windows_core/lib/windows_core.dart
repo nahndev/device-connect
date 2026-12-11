@@ -7,3 +7,4 @@ export 'src/crypto/windows_keys.dart';
 export 'src/printer/windows_printers.dart';
 export 'src/printer/windows_printing.dart';
 export 'src/protection/windows_protection.dart';
+export 'src/startup/windows_startup_task.dart';

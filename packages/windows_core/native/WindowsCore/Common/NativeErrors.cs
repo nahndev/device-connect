@@ -12,4 +12,6 @@ public static class NativeErrors
     public const int PrinterNotFound = -6;
     public const int PdfInvalid = -7;
     public const int SpoolerFailed = -8;
+    public const int NotPackaged = -9;
+    public const int StartupFailed = -10;
 }

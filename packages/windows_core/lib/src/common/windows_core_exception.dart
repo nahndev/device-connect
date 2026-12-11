@@ -10,6 +10,8 @@ class WindowsCoreException implements Exception {
   static const printerNotFound = -6;
   static const pdfInvalid = -7;
   static const spoolerFailed = -8;
+  static const notPackaged = -9;
+  static const startupFailed = -10;
 
   final int code;
 
