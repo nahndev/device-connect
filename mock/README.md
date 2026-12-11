@@ -28,7 +28,8 @@ flutter run -d windows --dart-define-from-file=config/local.env
 - `GET /api/connect/jobs/:jobId` — job detail, `fileUrl` points at
   `GET /files/:jobId.pdf` which always serves `files/sample.pdf`
 - `POST /api/connect/jobs/:jobId/status` — job status updates
-- `POST /api/connect/printers/sync` — printer list sync
+- `POST /api/connect/printers/sync` — printer list sync: last change wins (`displayName` / `enabled` only sent when
+  changed on the Connect), `full` marks missing printers `notFound`, returns `{printers: [{id, displayName, enabled}]}`
 - `POST /api/connect/unpair` — the Connect leaves (marks it revoked, closes its Mercure streams)
 
 Fixed pairing codes exercise error paths without a real server:
@@ -63,6 +64,11 @@ Mercure push would normally trigger.
   ```
   Returns the created job; fetch it via `GET /api/connect/jobs/:id`.
 - `POST /mock/devices/:connectId/revoke` — simulate the device being unpaired in Leaneo (closes its streams)
+- `POST /mock/printers/:printerId` — Leaneo changes a printer, then pushes `printer.config_changed`
+  ```json
+  { "connectId": "…", "displayName": "Accueil", "enabled": false }
+  ```
+- `POST /mock/printers/:printerId/command` — `{ "connectId": "…", "command": "refresh" | "testPage" }`
 - `POST /mock/publish` — publish any Mercure event
   ```json
   { "connectId": "…", "type": "printer.config_changed", "data": { "command": "refresh", "printerId": "…" } }

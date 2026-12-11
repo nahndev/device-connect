@@ -44,24 +44,46 @@ class FakeTrayRepository implements TrayRepository {
 }
 
 class FakePrintersRepository implements PrintersRepository {
-  FakePrintersRepository([this.printers = const []]);
+  FakePrintersRepository([this.list = const []]);
 
-  List<Printer> printers;
+  List<Printer> list;
   AppError? error;
+  AppError? testPageError;
+  final testPagePrinterIds = <String>[];
+  final _printers = StreamController<List<Printer>>.broadcast();
 
   @override
-  Future<List<Printer>> listPrinters() async {
-    if (error case final error?) throw error;
-    return printers;
+  Stream<List<Printer>> get printers => _printers.stream;
+
+  @override
+  Future<void> start() => refresh();
+
+  @override
+  Future<void> refresh() async {
+    if (error case final error?) return _printers.addError(error);
+    _printers.add(list);
   }
 
   @override
-  Future<void> rename(String printerId, String displayName) async =>
-      printers = [for (final p in printers) p.id == printerId ? p.copyWith(displayName: displayName) : p];
+  Future<void> rename(String printerId, String displayName) async {
+    list = [for (final p in list) p.id == printerId ? p.copyWith(displayName: displayName) : p];
+    await refresh();
+  }
 
   @override
-  Future<void> setEnabled(String printerId, {required bool isEnabled}) async =>
-      printers = [for (final p in printers) p.id == printerId ? p.copyWith(isEnabled: isEnabled) : p];
+  Future<void> setEnabled(String printerId, {required bool isEnabled}) async {
+    list = [for (final p in list) p.id == printerId ? p.copyWith(isEnabled: isEnabled) : p];
+    await refresh();
+  }
+
+  @override
+  Future<void> printTestPage(String printerId) async {
+    testPagePrinterIds.add(printerId);
+    if (testPageError case final error?) throw error;
+  }
+
+  @override
+  Future<void> dispose() => _printers.close();
 }
 
 class FakeDiagnosticsRepository implements DiagnosticsRepository {
@@ -148,11 +170,14 @@ class FakeConnectionRepository implements ConnectionRepository {
   @override
   Stream<ConnectionChange> get changes => changesController.stream;
 
-  @override
-  Stream<MercureEvent> get events => const Stream.empty();
+  final eventsController = StreamController<MercureEvent>.broadcast();
+  final connectedController = StreamController<void>.broadcast();
 
   @override
-  Stream<void> get connected => const Stream.empty();
+  Stream<MercureEvent> get events => eventsController.stream;
+
+  @override
+  Stream<void> get connected => connectedController.stream;
 
   @override
   Future<Credentials?> loadCredentials() async => credentials;
@@ -170,5 +195,7 @@ class FakeConnectionRepository implements ConnectionRepository {
   }
 
   @override
-  Future<void> dispose() => changesController.close();
+  Future<void> dispose() async {
+    await Future.wait([changesController.close(), eventsController.close(), connectedController.close()]);
+  }
 }

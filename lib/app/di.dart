@@ -19,7 +19,11 @@ import '../features/diagnostics/domain/diagnostics_repository.dart';
 import '../features/pairing/data/pairing_repository_impl.dart';
 import '../features/pairing/domain/pairing_repository.dart';
 import '../features/print_jobs/presentation/bloc/print_jobs_bloc.dart';
+import '../features/printers/data/memory_printer_log.dart';
+import '../features/printers/data/printer_platform.dart';
 import '../features/printers/data/printers_repository_impl.dart';
+import '../features/printers/data/printers_service.dart';
+import '../features/printers/domain/printer_log.dart';
 import '../features/printers/domain/printers_repository.dart';
 import '../features/printers/presentation/bloc/printers_bloc.dart';
 import '../features/tray/data/tray_repository_impl.dart';
@@ -99,7 +103,18 @@ class AppDependencies extends StatelessWidget {
         dispose: (repository) => repository.dispose(),
       ),
       RepositoryProvider<TrayRepository>(create: (_) => trayRepository ?? TrayRepositoryImpl()),
-      RepositoryProvider<PrintersRepository>(create: (_) => printersRepository ?? PrintersRepositoryImpl()),
+      RepositoryProvider<PrinterLog>(create: (_) => MemoryPrinterLog()),
+      RepositoryProvider<PrintersRepository>(
+        create: (context) =>
+            printersRepository ??
+            PrintersRepositoryImpl(
+              PrintersService(context.read<ApiClient>()),
+              const WindowsPrinterPlatform(),
+              context.read<PrinterLog>(),
+              context.read<ConnectionRepository>(),
+            ),
+        dispose: (repository) => repository.dispose(),
+      ),
       RepositoryProvider<DiagnosticsRepository>(
         create: (context) => diagnosticsRepository ?? DiagnosticsRepositoryImpl(context.read<ApiClient>()),
       ),
@@ -115,7 +130,7 @@ class AppDependencies extends StatelessWidget {
               TrayBloc(context.read<TrayRepository>(), context.read<ConnectionBloc>())..add(const TrayStarted()),
         ),
         BlocProvider(
-          create: (context) => PrintersBloc(context.read<PrintersRepository>())..add(const PrintersRequested()),
+          create: (context) => PrintersBloc(context.read<PrintersRepository>())..add(const PrintersStarted()),
         ),
         BlocProvider(create: (_) => PrintJobsBloc()),
       ],

@@ -13,7 +13,11 @@ import '../helpers.dart';
 
 const _printer = Printer(id: 'usb-1', windowsName: 'HP LaserJet', displayName: 'Accueil', status: PrinterStatus.ready);
 
-Future<void> _pumpPaired(WidgetTester tester, {FakeDiagnosticsRepository? diagnostics}) async {
+Future<void> _pumpPaired(
+  WidgetTester tester, {
+  FakeDiagnosticsRepository? diagnostics,
+  FakePrintersRepository? printers,
+}) async {
   tester.view.physicalSize = const Size(1200, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -21,7 +25,7 @@ Future<void> _pumpPaired(WidgetTester tester, {FakeDiagnosticsRepository? diagno
     App(
       config: testConfig(),
       trayRepository: FakeTrayRepository(),
-      printersRepository: FakePrintersRepository([_printer]),
+      printersRepository: printers ?? FakePrintersRepository([_printer]),
       diagnosticsRepository: diagnostics ?? FakeDiagnosticsRepository(),
       credentialsStore: FakeCredentialsStore(testCredentials),
       connectionRepository: FakeConnectionRepository(testCredentials),
@@ -83,5 +87,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kết nối với Leaneo'), findsOneWidget);
+  });
+
+  testWidgets('prints a test page from the printer menu', (tester) async {
+    final printers = FakePrintersRepository([_printer]);
+    await _pumpPaired(tester, printers: printers);
+
+    await tester.tap(find.byTooltip('Thao tác'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In thử'));
+    await tester.pumpAndSettle();
+
+    expect(printers.testPagePrinterIds, ['usb-1']);
+    expect(find.text('Đã gửi trang in thử tới Accueil.'), findsOneWidget);
+  });
+
+  testWidgets('opens the printer log', (tester) async {
+    await _pumpPaired(tester);
+
+    await tester.tap(find.byTooltip('Thao tác'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xem log'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log: Accueil'), findsOneWidget);
+    expect(find.text('Chưa có hoạt động nào.'), findsOneWidget);
   });
 }

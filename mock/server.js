@@ -50,7 +50,7 @@ const mercureHistory = [];
 /** @type {Map<string, {id: string, printerId: string, printerName: string, sha256: string, createdAt: string, status: string}>} */
 const jobs = new Map();
 
-/** @type {Map<string, Array<{id: string, name: string, enabled: boolean, isDefault: boolean}>>} */
+/** Per Connect, printers by id. @type {Map<string, Map<string, {id: string, windowsName: string, status: string, displayName: string, enabled: boolean, updatedAt: string}>>} */
 const printersByDevice = new Map();
 
 /** @type {Map<string, {createdAt: number, expiresAt: number, used: boolean, usedAt: number | null}>} */
@@ -232,7 +232,7 @@ app.post('/api/connect/pair', (req, res) => {
     pairedAt: new Date().toISOString(),
   };
   devices.set(connectId, record);
-  printersByDevice.set(connectId, []);
+  printersByDevice.set(connectId, new Map());
 
   return res.status(201).json({
     connectId: record.connectId,
@@ -326,17 +326,42 @@ app.post('/api/connect/jobs/:jobId/status', requireBearerToken, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// PrintersService.sync — /api/connect/printers/sync (spec §4.2).
+// PrintersService.sync — /api/connect/printers/sync (spec A4, B3). Last change wins: displayName / enabled are
+// only sent when changed on the Connect, so whatever reaches the server last is kept. `full` marks printers
+// missing from the list as notFound (never deleted). Returns every known printer's settings.
 // ---------------------------------------------------------------------------
 
 app.post('/api/connect/printers/sync', requireBearerToken, (req, res) => {
-  const { printers } = req.body ?? {};
+  const { full, printers } = req.body ?? {};
   if (!Array.isArray(printers)) {
     return errorResponse(res, 400, 'INVALID_BODY', 'printers must be an array.');
   }
-  printersByDevice.set(req.connectId, printers);
-  return res.json({ ok: true, receivedAt: new Date().toISOString(), count: printers.length });
+  const known = printersByDevice.get(req.connectId) ?? new Map();
+  const now = new Date().toISOString();
+  for (const item of printers) {
+    const current = known.get(item.id);
+    known.set(item.id, {
+      id: item.id,
+      windowsName: item.windowsName,
+      status: item.status,
+      displayName: item.displayName ?? current?.displayName ?? item.windowsName,
+      enabled: item.enabled ?? current?.enabled ?? true,
+      updatedAt: item.displayName !== undefined || item.enabled !== undefined ? now : current?.updatedAt ?? now,
+    });
+  }
+  if (full) {
+    const sent = new Set(printers.map((p) => p.id));
+    for (const printer of known.values()) {
+      if (!sent.has(printer.id)) printer.status = 'notFound';
+    }
+  }
+  printersByDevice.set(req.connectId, known);
+  return res.json({ printers: [...known.values()].map(printerSettings) });
 });
+
+function printerSettings(printer) {
+  return { id: printer.id, displayName: printer.displayName, enabled: printer.enabled };
+}
 
 // ---------------------------------------------------------------------------
 // DeviceService.unpair — /api/connect/unpair (spec §4.1): the Connect leaves; its streams close.
@@ -416,7 +441,7 @@ app.get('/mock/state', (req, res) => {
   res.json({
     devices: [...devices.values()],
     jobs: [...jobs.values()],
-    printersByDevice: Object.fromEntries(printersByDevice),
+    printersByDevice: Object.fromEntries([...printersByDevice].map(([id, printers]) => [id, [...printers.values()]])),
     activeTokens: tokens.size,
     currentPairingCode: currentPairingCode ? describePairingCode(currentPairingCode) : null,
   });
@@ -453,6 +478,29 @@ app.post('/mock/devices/:connectId/revoke', (req, res) => {
   device.revoked = true;
   closeMercureStreams(device.connectId);
   return res.json({ ok: true, connectId: device.connectId, revoked: true });
+});
+
+// Leaneo side of a printer setting (spec B3): change displayName / enabled, then push printer.config_changed.
+app.post('/mock/printers/:printerId', (req, res) => {
+  const { connectId, displayName, enabled } = req.body ?? {};
+  const printer = printersByDevice.get(connectId)?.get(req.params.printerId);
+  if (!printer) {
+    return errorResponse(res, 404, 'PRINTER_NOT_FOUND', 'Unknown connectId or printerId; sync the printers first.');
+  }
+  if (displayName !== undefined) printer.displayName = displayName;
+  if (enabled !== undefined) printer.enabled = enabled;
+  printer.updatedAt = new Date().toISOString();
+  publishMercure(connectId, 'printer.config_changed', { printers: [printerSettings(printer)] });
+  return res.json(printer);
+});
+
+// Command from Leaneo to the Connect: {connectId, command: 'refresh' | 'testPage'}.
+app.post('/mock/printers/:printerId/command', (req, res) => {
+  const { connectId, command } = req.body ?? {};
+  if (!devices.has(connectId) || !['refresh', 'testPage'].includes(command)) {
+    return errorResponse(res, 400, 'INVALID_BODY', 'connectId of a paired device and command refresh or testPage are required.');
+  }
+  return res.status(201).json(publishMercure(connectId, 'printer.config_changed', { command, printerId: req.params.printerId }));
 });
 
 // Publishes any event, e.g. {connectId, type: 'printer.config_changed', data: {command: 'refresh', printerId}}.

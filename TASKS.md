@@ -105,16 +105,17 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 6. Máy in: đồng bộ và thao tác (A4, A6, B3)
 
-- [ ] `PrintersRepositoryImpl`: lấy danh sách từ `WindowsPrinters.listJson`, theo dõi thay đổi bằng `WindowsPrinters.waitForChange` trong một isolate chạy vòng lặp; đổi `WindowsCoreException` sang `AppError`.
-- [ ] Đồng bộ bằng `PrintersService.sync`: thay đổi khi mất mạng được đưa vào hàng đợi; khi kết nối lại thì gửi đồng bộ toàn bộ (`full`).
-- [ ] Áp dụng `printer.config_changed`; lệnh `refresh` và `testPage` từ Leaneo được thực hiện trên máy.
-- [ ] **In thử**: chép `assets/print/test_page.pdf` ra thư mục tạm, in bằng `WindowsPrinting.printPdf` trong isolate, rồi xoá file tạm.
-- [ ] **Xem log**: log riêng từng máy in, lưu trong bộ nhớ, tối đa `maxPrinterLogLines` dòng (hằng số trong `printers_constants.dart`) (job, kết quả, lỗi, lần in thử); mở bằng dialog từ menu; bật hai mục menu đang disable.
-- [ ] Mock:
+- [x] `PrintersRepositoryImpl`: lấy danh sách từ `WindowsPrinters.listJson`, theo dõi thay đổi bằng `WindowsPrinters.waitForChange` qua `PrinterPlatform` (mỗi lần gọi một `Isolate.run`, chờ tối đa 5 s); đổi `WindowsCoreException` sang `AppError`.
+- [x] Đồng bộ bằng `PrintersService.sync`: thay đổi khi mất mạng được giữ lại (trong bộ nhớ); khi kết nối lại thì gửi đồng bộ toàn bộ (`full`), danh sách hoặc trạng thái đổi cũng gửi `full`. Cài đặt chưa lưu xuống máy: sau khi khởi động lại, hiện tên Windows tới lần sync đầu.
+- [x] Áp dụng `printer.config_changed`; lệnh `refresh` và `testPage` từ Leaneo được thực hiện trên máy.
+- [x] **In thử**: chép `assets/print/test_page.pdf` ra thư mục tạm, in bằng `WindowsPrinting.printPdf` trong isolate, rồi xoá file tạm.
+- [x] **Xem log**: log riêng từng máy in, lưu trong bộ nhớ, tối đa `maxPrinterLogLines` dòng (hằng số trong `printers_constants.dart`) (job, kết quả, lỗi, lần in thử); mở bằng dialog từ menu (`PrinterLogBloc`); bật hai mục menu đang disable.
+- [x] Mock:
   - sync merge theo nguyên tắc thay đổi sau cùng thắng;
-  - `/mock/printers/:id` đổi tên / bật tắt rồi đẩy `config_changed`;
-  - `/mock/printers/:id/command`.
-- [ ] Test: hàng đợi sync, áp dụng config từ server, `bloc_test`.
+  - `/mock/printers/:id` đổi tên / bật tắt rồi đẩy `config_changed` (body có `connectId`);
+  - `/mock/printers/:id/command`;
+  - sync trả `{printers}`, `full` đánh dấu máy in thiếu là `notFound`.
+- [x] Test: hàng đợi sync, áp dụng config từ server, `bloc_test`.
 
 ## 7. Nhận và in job (A5, §4.2)
 

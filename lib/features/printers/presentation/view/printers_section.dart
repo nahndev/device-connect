@@ -7,6 +7,8 @@ import '../../../../shared/widgets/empty_message.dart';
 import '../../../../shared/widgets/section_card.dart';
 import '../../../../shared/widgets/status_badge.dart';
 import '../bloc/printers_bloc.dart';
+import 'printer_log_dialog.dart';
+import 'printer_status_label.dart';
 
 /// Printer list with per-printer actions (spec A4).
 class PrintersSection extends StatelessWidget {
@@ -20,7 +22,9 @@ class PrintersSection extends StatelessWidget {
       icon: const Icon(Icons.refresh),
       onPressed: () => context.read<PrintersBloc>().add(const PrintersRequested()),
     ),
-    child: BlocBuilder<PrintersBloc, PrintersState>(
+    child: BlocConsumer<PrintersBloc, PrintersState>(
+      listenWhen: (previous, current) => previous.testPageResult != current.testPageResult,
+      listener: (context, state) => _showTestPageResult(context, state),
       builder: (context, state) => switch (state.status) {
         PrintersStatus.initial || PrintersStatus.loading => const Padding(
           padding: EdgeInsets.all(24),
@@ -35,7 +39,7 @@ class PrintersSection extends StatelessWidget {
           children: [
             for (final (index, printer) in state.printers.indexed) ...[
               if (index > 0) const Divider(height: 1),
-              _PrinterTile(printer: printer),
+              _PrinterTile(printer: printer, isTesting: state.testingPrinterIds.contains(printer.id)),
             ],
           ],
         ),
@@ -44,20 +48,31 @@ class PrintersSection extends StatelessWidget {
   );
 }
 
+void _showTestPageResult(BuildContext context, PrintersState state) {
+  final result = state.testPageResult;
+  if (result == null) return;
+  final name = state.printers.where((p) => p.id == result.printerId).firstOrNull?.displayName ?? '';
+  final message = switch (result.errorCode) {
+    final code? => 'In thử $name lỗi: ${errorMessage(code)}',
+    null => 'Đã gửi trang in thử tới $name.',
+  };
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+}
+
 class _PrinterTile extends StatelessWidget {
-  const _PrinterTile({required this.printer});
+  const _PrinterTile({required this.printer, required this.isTesting});
 
   final Printer printer;
+  final bool isTesting;
 
   @override
   Widget build(BuildContext context) {
     final colors = StatusColors.of(context);
-    final (color, label) = switch (printer.status) {
-      PrinterStatus.ready => (colors.success, 'Sẵn sàng'),
-      PrinterStatus.busy => (colors.warning, 'Đang in'),
-      PrinterStatus.offline => (colors.neutral, 'Ngoại tuyến'),
-      PrinterStatus.error => (colors.danger, 'Lỗi'),
-      PrinterStatus.notFound => (colors.neutral, 'Không tìm thấy'),
+    final color = switch (printer.status) {
+      PrinterStatus.ready => colors.success,
+      PrinterStatus.busy => colors.warning,
+      PrinterStatus.offline || PrinterStatus.notFound => colors.neutral,
+      PrinterStatus.error => colors.danger,
     };
     final hasWindowsName = printer.windowsName != printer.displayName;
     return ListTile(
@@ -68,7 +83,7 @@ class _PrinterTile extends StatelessWidget {
         spacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          StatusBadge(color: color, label: label),
+          StatusBadge(color: color, label: printerStatusLabel(printer.status)),
           if (hasWindowsName) Text('Windows: ${printer.windowsName}'),
         ],
       ),
@@ -79,7 +94,13 @@ class _PrinterTile extends StatelessWidget {
             value: printer.isEnabled,
             onChanged: (value) => context.read<PrintersBloc>().add(PrinterEnabledToggled(printer.id, isEnabled: value)),
           ),
-          _PrinterMenu(printer: printer),
+          if (isTesting)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else
+            _PrinterMenu(printer: printer),
         ],
       ),
     );
@@ -107,22 +128,23 @@ class _PrinterMenu extends StatelessWidget {
     tooltip: 'Thao tác',
     onSelected: (action) => switch (action) {
       _PrinterMenuAction.rename => _rename(context),
-      _PrinterMenuAction.testPage || _PrinterMenuAction.log => null,
+      _PrinterMenuAction.testPage => context.read<PrintersBloc>().add(PrinterTestPageRequested(printer.id)),
+      _PrinterMenuAction.log => showDialog<void>(
+        context: context,
+        builder: (_) => PrinterLogDialog(printer: printer),
+      ),
     },
     itemBuilder: (_) => const [
       PopupMenuItem(
         value: _PrinterMenuAction.rename,
         child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Đổi tên')),
       ),
-      // In thử and Xem log come with the diagnostics feature (A6).
       PopupMenuItem(
         value: _PrinterMenuAction.testPage,
-        enabled: false,
         child: ListTile(leading: Icon(Icons.description_outlined), title: Text('In thử')),
       ),
       PopupMenuItem(
         value: _PrinterMenuAction.log,
-        enabled: false,
         child: ListTile(leading: Icon(Icons.history), title: Text('Xem log')),
       ),
     ],
