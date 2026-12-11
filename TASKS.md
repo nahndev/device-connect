@@ -157,8 +157,9 @@ Làm theo skill `/native`: header `src/<area>.h`, `<Area>Exports.cs`, chạy ffi
 
 ## 9. Tự khởi động (A7)
 
-- [ ] Thêm `startup_task` vào `msix_config`, khởi động với tham số `--autostart`.
-- [ ] `main.dart` và `TrayRepositoryImpl`: chạy với `--autostart` thì mở ẩn trong khay, không gọi `windowManager.show()`.
+- [x] Thêm `startup_task` vào `msix_config`, khởi động với tham số `--autostart`.
+- [x] `main.dart` và `TrayBloc`: chạy với `--autostart` thì mở ẩn trong khay, không gọi `windowManager.show()`; chưa ghép nối thì vẫn hiện cửa sổ. Runner tạo cửa sổ ẩn (`flutter_window.cpp`), `main.dart` tự hiện khi chạy bình thường.
+- [ ] Kiểm tra trên Windows: cài MSIX, đăng nhập lại thì app nằm trong khay; tắt được trong Settings > Apps > Startup; mở app lần nữa thì cửa sổ hiện lên.
 
 ## 10. Dashboard mock và tài liệu
 

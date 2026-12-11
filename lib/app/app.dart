@@ -18,6 +18,7 @@ import 'home_page.dart';
 class App extends StatelessWidget {
   const App({
     required this.config,
+    this.startHidden = false,
     this.trayRepository,
     this.printersRepository,
     this.diagnosticsRepository,
@@ -29,6 +30,7 @@ class App extends StatelessWidget {
   });
 
   final AppConfig config;
+  final bool startHidden;
   final TrayRepository? trayRepository;
   final PrintersRepository? printersRepository;
   final DiagnosticsRepository? diagnosticsRepository;
@@ -40,6 +42,7 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppDependencies(
     config: config,
+    startHidden: startHidden,
     trayRepository: trayRepository,
     printersRepository: printersRepository,
     diagnosticsRepository: diagnosticsRepository,

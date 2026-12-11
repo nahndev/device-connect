@@ -106,3 +106,8 @@ msix_config:
   display_name: Leaneo Connect
   # Browser pairing returns to leaneo-connect:/auth (spec §4.1); unpackaged runs register it in HKCU instead.
   protocol_activation: leaneo-connect
+  # Start at Windows login, hidden in the tray (spec A7); the user can turn it off in Settings > Apps > Startup.
+  startup_task:
+    task_id: LeaneoConnect
+    enabled: true
+    parameters: --autostart

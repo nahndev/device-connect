@@ -64,4 +64,43 @@ void main() {
       expect(tray.isQuit, isTrue);
     },
   );
+
+  group('started at Windows login', () {
+    blocTest<TrayBloc, TrayState>(
+      'shows the window when the Connect is not paired',
+      build: () => TrayBloc(tray, connection, startHidden: true),
+      act: (bloc) async {
+        bloc.add(const TrayStarted());
+        await Future<void>.delayed(Duration.zero);
+        connection.add(const ConnectionStarted());
+      },
+      wait: const Duration(milliseconds: 10),
+      verify: (_) => expect(tray.showWindowCount, 1),
+    );
+
+    blocTest<TrayBloc, TrayState>(
+      'stays in the tray when the Connect is paired',
+      build: () {
+        connection = ConnectionBloc(FakeConnectionRepository(testCredentials));
+        return TrayBloc(tray, connection, startHidden: true);
+      },
+      act: (bloc) {
+        connection.add(const ConnectionStarted());
+        bloc.add(const TrayStarted());
+      },
+      wait: const Duration(milliseconds: 10),
+      verify: (_) => expect(tray.showWindowCount, 0),
+    );
+
+    blocTest<TrayBloc, TrayState>(
+      'leaves the window alone when started normally',
+      build: () => TrayBloc(tray, connection),
+      act: (bloc) {
+        connection.add(const ConnectionStarted());
+        bloc.add(const TrayStarted());
+      },
+      wait: const Duration(milliseconds: 10),
+      verify: (_) => expect(tray.showWindowCount, 0),
+    );
+  });
 }

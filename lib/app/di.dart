@@ -43,6 +43,7 @@ class AppDependencies extends StatelessWidget {
   const AppDependencies({
     required this.config,
     required this.child,
+    this.startHidden = false,
     this.trayRepository,
     this.printersRepository,
     this.diagnosticsRepository,
@@ -55,6 +56,9 @@ class AppDependencies extends StatelessWidget {
   });
 
   final AppConfig config;
+
+  /// Started at Windows login: the window stays hidden in the tray.
+  final bool startHidden;
   final TrayRepository? trayRepository;
   final PrintersRepository? printersRepository;
   final DiagnosticsRepository? diagnosticsRepository;
@@ -157,7 +161,8 @@ class AppDependencies extends StatelessWidget {
         BlocProvider(
           lazy: false,
           create: (context) =>
-              TrayBloc(context.read<TrayRepository>(), context.read<ConnectionBloc>())..add(const TrayStarted()),
+              TrayBloc(context.read<TrayRepository>(), context.read<ConnectionBloc>(), startHidden: startHidden)
+                ..add(const TrayStarted()),
         ),
         BlocProvider(
           create: (context) => PrintersBloc(context.read<PrintersRepository>())..add(const PrintersStarted()),

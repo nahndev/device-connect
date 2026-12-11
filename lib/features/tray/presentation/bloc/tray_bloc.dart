@@ -11,8 +11,11 @@ part 'tray_event.dart';
 part 'tray_state.dart';
 
 /// Mirrors the connection status in the tray icon and handles the tray menu.
+///
+/// With [startHidden] (started at Windows login) the window stays in the tray, unless the Connect turns out not to
+/// be paired: then the window is shown so the admin can pair it.
 class TrayBloc extends Bloc<TrayEvent, TrayState> {
-  TrayBloc(this._repository, this._connectionBloc) : super(const TrayState()) {
+  TrayBloc(this._repository, this._connectionBloc, {this._startHidden = false}) : super(const TrayState()) {
     on<TrayStarted>(_onStarted);
     on<TrayStatusChanged>(_onStatusChanged);
     on<TrayActionSelected>(_onActionSelected);
@@ -20,6 +23,7 @@ class TrayBloc extends Bloc<TrayEvent, TrayState> {
 
   final TrayRepository _repository;
   final ConnectionBloc _connectionBloc;
+  final bool _startHidden;
   final _subscriptions = <StreamSubscription<Object>>[];
 
   Future<void> _onStarted(TrayStarted event, Emitter<TrayState> emit) async {
@@ -28,6 +32,14 @@ class TrayBloc extends Bloc<TrayEvent, TrayState> {
     _subscriptions
       ..add(_connectionBloc.stream.map((s) => s.status).distinct().listen((s) => add(TrayStatusChanged(s))))
       ..add(_repository.actions.listen((a) => add(TrayActionSelected(a))));
+    if (_startHidden) await _showWindowIfUnpaired();
+  }
+
+  Future<void> _showWindowIfUnpaired() async {
+    final loaded = _connectionBloc.state.isLoaded
+        ? _connectionBloc.state
+        : await _connectionBloc.stream.firstWhere((s) => s.isLoaded);
+    if (!loaded.isPaired) await _repository.showWindow();
   }
 
   Future<void> _onStatusChanged(TrayStatusChanged event, Emitter<TrayState> emit) => _show(event.status, emit);
